@@ -64,7 +64,7 @@
  * sockaddr (empty for a connected socket). A successful reply adds a u32 byte
  * count. Incoming records contain a zero-padded sockaddr then the ICMP bytes;
  * a 28-byte AF_UNSPEC record stores a positive errno at offset 4. */
-struct sucrune_net_slot { int fd, domain, type, protocol, bound, dns_registered, network_selected, echo_peer; uint64_t generation; };
+struct sucrune_net_slot { int fd, domain, type, protocol, bound, dns_registered, network_selected, echo_peer, preexec_only; uint64_t generation; };
 /* Optional manager-only hooks. select_socket selects the snapshotted Android
  * Network before an external connect. dns_add registers an already-bound local
  * socket with the proxy before any guest data or connect; dns_remove revokes
@@ -100,6 +100,8 @@ int sucrune_network_proc_open(struct sucrune_network_broker *, int table, uint32
 int sucrune_network_set_hooks(struct sucrune_network_broker *, const struct sucrune_network_hooks *);
 void sucrune_network_destroy(struct sucrune_network_broker *network);
 int sucrune_network_fork_connected(struct sucrune_network_broker *child,const struct sucrune_network_broker *parent);
+int sucrune_network_fork_snapshot(struct sucrune_network_broker *child,const struct sucrune_network_broker *parent,
+    const struct sucrune_request *request, struct sucrune_response *response);
 /* Blocks until the control channel is ready. While echo sockets exist,
  * opportunistically forwards real kernel replies to their data channels. */
 int sucrune_network_wait_control(struct sucrune_network_broker *network, int control_fd);

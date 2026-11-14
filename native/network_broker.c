@@ -122,25 +122,87 @@ static int forkable_socket(const struct sucrune_network_broker *network,const st
     return getsockname(slot->fd,(struct sockaddr *)&actual,&length)==0 && actual.ss_family==slot->domain &&
         sucrune_socket_address_decode(&actual,length,&local)==0 && local.port!=0U && loopback(&local);
 }
-int sucrune_network_fork_connected(struct sucrune_network_broker *child,const struct sucrune_network_broker *parent) {
+static void describe_refusal(const struct sucrune_network_broker *parent, const struct sucrune_net_slot *slot,
+        unsigned char refusal[SUCRUNE_FORK_TRACE_BYTES]) {
+    uint64_t token = slot_token(parent, slot);
+    sucrune_net_put_u32(refusal, (uint32_t)token);
+    sucrune_net_put_u32(refusal + 4, (uint32_t)(token >> 32));
+    refusal[8] = (unsigned char)slot->type;
+    refusal[9] = refusal[10] = refusal[11] = 255;
+    refusal[12] = slot->bound != 0;
+    refusal[13] = slot->dns_registered != 0;
+    refusal[14] = slot->network_selected != 0;
+    refusal[15] = 0;
+    struct sockaddr_storage address;
+    socklen_t length = sizeof(address);
+    struct sucrune_socket_address local;
+    if (getsockname(slot->fd, (struct sockaddr *)&address, &length) == 0 &&
+            sucrune_socket_address_decode(&address, length, &local) == 0)
+        refusal[9] = local.port != 0;
+    if (slot->type != SOCK_STREAM) return;
+    int listening;
+    length = sizeof(listening);
+    if (getsockopt(slot->fd, SOL_SOCKET, SO_ACCEPTCONN, &listening, &length) == 0 && length == sizeof(listening))
+        refusal[10] = listening != 0;
+    struct tcp_info info;
+    length = sizeof(info);
+    if (getsockopt(slot->fd, IPPROTO_TCP, TCP_INFO, &info, &length) == 0 && length > 0)
+        refusal[11] = info.tcpi_state;
+}
+static uint64_t get_u64(const unsigned char *data) {
+    return sucrune_net_u32(data)|((uint64_t)sucrune_net_u32(data+4U)<<32U);
+}
+int sucrune_network_fork_snapshot(struct sucrune_network_broker *child,const struct sucrune_network_broker *parent,
+        const struct sucrune_request *request, struct sucrune_response *response) {
     if(child==NULL || parent==NULL || child==parent || child->count!=0 || child->policy!=parent->policy) return -EINVAL;
+    uint64_t eligible=0, restricted=0;
+    if (request) {
+        if (!response || request->size%8U || request->size>8U*SUCRUNE_NET_RESOURCE_LIMIT) return -EINVAL;
+        for (unsigned int pos=0; pos<request->size; pos+=8U) {
+            uint64_t token=get_u64(request->data+pos);
+            unsigned int index=(unsigned int)(token&63U);
+            uint64_t bit=UINT64_C(1)<<index;
+            const struct sucrune_net_slot *slot=&parent->slots[index];
+            if ((eligible&bit) || !sucrune_net_token_valid((int64_t)token)) return -EINVAL;
+            if (slot->fd<0 || token!=slot_token(parent,slot)) return -EBADF;
+            eligible|=bit;
+        }
+    }
     int error=0;
     for(size_t i=0;i<SUCRUNE_NET_RESOURCE_LIMIT;i++) {
         const struct sucrune_net_slot *src=&parent->slots[i];
         child->slots[i].generation=src->generation;
         if(src->fd<0) continue;
-        if(!forkable_socket(parent,src)) {error=-EOPNOTSUPP;break;}
+        int limited=src->preexec_only || !forkable_socket(parent,src);
+        if(limited) {
+            uint64_t bit=UINT64_C(1)<<i;
+            if (!(eligible&bit) || src->dns_registered || src->echo_peer>=0 ||
+                    (src->protocol!=IPPROTO_TCP && src->protocol!=IPPROTO_UDP)) {
+                if (request && request->args[0]==SUCRUNE_FORK_TRACE_SOCKET) {
+                    describe_refusal(parent,src,response->data);
+                    response->size=SUCRUNE_FORK_TRACE_BYTES;
+                }
+                error=-EOPNOTSUPP;break;
+            }
+            restricted|=bit;
+        }
         int fd=fcntl(src->fd,F_DUPFD_CLOEXEC,3);
         if(fd<0) {error=-errno;break;}
         child->slots[i]=*src;child->slots[i].fd=fd;child->count++;
-        set_slot_visible(child, &child->slots[i], 1);
+        child->slots[i].preexec_only=limited;
+        if(!limited) set_slot_visible(child, &child->slots[i], 1);
     }
     if(error!=0) {sucrune_network_destroy(child);return error;}
     child->peak=child->count;child->fork_session=1;
+    if(restricted) {
+        sucrune_net_put_u32(response->data,(uint32_t)restricted);
+        sucrune_net_put_u32(response->data+4,(uint32_t)(restricted>>32));
+        response->size=8U;
+    }
     return 0;
 }
-static uint64_t get_u64(const unsigned char *data) {
-    return sucrune_net_u32(data)|((uint64_t)sucrune_net_u32(data+4U)<<32U);
+int sucrune_network_fork_connected(struct sucrune_network_broker *child,const struct sucrune_network_broker *parent) {
+    return sucrune_network_fork_snapshot(child,parent,NULL,NULL);
 }
 static int keep_after_exec(struct sucrune_network_broker *network,const struct sucrune_request *request) {
     if(!network->fork_session) return -EPERM;
@@ -153,6 +215,7 @@ static int keep_after_exec(struct sucrune_network_broker *network,const struct s
         uint64_t token=get_u64(row),bit=UINT64_C(1)<<(token&63U);
         if((mask&bit)!=0U) return -EINVAL;
         struct sucrune_net_slot *slot=lookup(network,(int64_t)token);
+        if(slot && slot->preexec_only) return -EOPNOTSUPP;
         if(slot==NULL || slot->type!=SOCK_STREAM || slot->dns_registered) return -EBADF;
         struct stat st;
         if(fstat(slot->fd,&st)!=0) return -errno;
@@ -169,7 +232,7 @@ static int keep_after_exec(struct sucrune_network_broker *network,const struct s
 static int64_t adopt(struct sucrune_network_broker *network, int index, int fd, int domain, int type, int protocol) {
     struct sucrune_net_slot *slot = &network->slots[index];
     slot->generation++; slot->fd=fd;slot->domain=domain;slot->type=type;slot->protocol=protocol;slot->bound=0;
-    slot->dns_registered=0;slot->network_selected=0;
+    slot->dns_registered=0;slot->network_selected=0;slot->preexec_only=0;
     slot->echo_peer=-1;
     set_slot_visible(network, slot, 1);
     network->count++;
@@ -500,6 +563,9 @@ static int64_t control(struct sucrune_network_broker *network, unsigned int othe
     }
     struct sucrune_net_slot *slot = lookup(network, request->args[0]);
     if (slot == NULL) return -EBADF;
+    /* Restricted OFDs remain real and independently reference-counted.
+     * Only their parent session owns routing and mutable policy state. */
+    if (slot->preexec_only && operation!=SUCRUNE_NET_RELEASE) return -EOPNOTSUPP;
     if (operation == SUCRUNE_NET_ECHO_SEND) return send_echo(network,slot,request,response);
     if (operation==SUCRUNE_NET_BIND || operation==SUCRUNE_NET_CONNECT || operation==SUCRUNE_NET_ROUTE) {
         struct sockaddr_storage address; socklen_t length = 0;

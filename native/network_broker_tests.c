@@ -207,6 +207,11 @@ static void scoped_socket_snapshots(const char *workspace) {
     free(other_root);
     passed++;
 }
+static void add_cloexec_token(struct sucrune_request *request, int64_t token) {
+    sucrune_net_put_u32(request->data+request->size,(uint32_t)token);
+    sucrune_net_put_u32(request->data+request->size+4,(uint32_t)((uint64_t)token>>32));
+    request->size+=8;
+}
 static void connected_fork_exec(const char *workspace) {
     struct client parent=start(workspace,SUCRUNE_NETWORK_LOOPBACK);
     struct remote_socket listener=create_socket(parent);
@@ -263,8 +268,101 @@ static void connected_fork_exec(const char *workspace) {
     CHECK(udp>=0);
     (void)child_session(parent,-EOPNOTSUPP);
     CHECK(sucrune_guest_network_release(&parent_net,udp)==0);
+    /* A long-lived daemon can retain closed TCP connections until the next
+     * event-loop turn. Spawning during that window must still succeed. */
+    CHECK(simple(parent,SUCRUNE_NET_SHUTDOWN,incoming.token,SHUT_RDWR)==0);
+    wait_ready(outgoing.fd,POLLIN);
+    CHECK(read(outgoing.fd,data,sizeof(data))==0);
+    CHECK(simple(parent,SUCRUNE_NET_SHUTDOWN,outgoing.token,SHUT_RDWR)==0);
+    request=packet(SUCRUNE_BROKER_FORK_SESSION);
+    add_cloexec_token(&request,incoming.token);
+    add_cloexec_token(&request,outgoing.token);
+    struct sucrune_response closing=exchange(parent,&request,&child.fd);
+    CHECK(closing.result==0 && child.fd>=0);
+    CHECK(simple(child,SUCRUNE_NET_EXEC_KEEP,0,0)==0);
+    CHECK(simple(child,SUCRUNE_NET_RELEASE,outgoing.token,0)==-EBADF);
+    CHECK(simple(parent,SUCRUNE_NET_NAME,outgoing.token,0)==0);
+    CHECK(!close(child.fd));
     release(parent,outgoing); release(parent,incoming); finish(parent);
     passed++;
+}
+static void fork_refusal_diagnostic(const char *workspace) {
+    struct client parent=start(workspace,SUCRUNE_NETWORK_LOOPBACK);
+    struct remote_socket server=create_socket(parent), pending=create_socket(parent);
+    struct sucrune_request bind=address_request(SUCRUNE_NET_BIND,server.token,0);
+    CHECK(exchange(parent,&bind,NULL).result==0);
+    CHECK(simple(parent,SUCRUNE_NET_LISTEN,server.token,1)==0);
+    struct sucrune_request fork=packet(SUCRUNE_BROKER_FORK_SESSION);
+    struct sucrune_response response=exchange(parent,&fork,NULL);
+    CHECK(response.result==-EOPNOTSUPP && response.size==0);
+    fork.args[0]=SUCRUNE_FORK_TRACE_SOCKET;
+    for(int bound=0;bound<=1;bound++) {
+        if(bound) {
+            bind=address_request(SUCRUNE_NET_BIND,pending.token,0);
+            CHECK(exchange(parent,&bind,NULL).result==0);
+        }
+        response=exchange(parent,&fork,NULL);
+        CHECK(response.result==-EOPNOTSUPP && response.size==SUCRUNE_FORK_TRACE_BYTES);
+        uint64_t token=sucrune_net_u32(response.data)|((uint64_t)sucrune_net_u32(response.data+4)<<32U);
+        CHECK(token==(uint64_t)pending.token && response.data[8]==SOCK_STREAM);
+        CHECK(response.data[9]==bound && !response.data[10] && response.data[11]==7 /* TCP_CLOSE */);
+        CHECK(response.data[12]==bound && !response.data[13] && !response.data[14]);
+    }
+    release(parent,pending); release(parent,server); finish(parent);
+    passed++;
+}
+static void preexec_sockets(const char *workspace) {
+    struct client parent=start(workspace,SUCRUNE_NETWORK_LOOPBACK);
+    struct remote_socket tcp=create_socket(parent);
+    struct sucrune_request open_udp=packet(SUCRUNE_NET_SOCKET);
+    open_udp.args[0]=AF_INET; open_udp.args[1]=SOCK_DGRAM;
+    struct remote_socket udp={.fd=-1};
+    udp.token=exchange(parent,&open_udp,&udp.fd).result;
+    CHECK(sucrune_net_token_valid(udp.token) && udp.fd>=0);
+    struct sucrune_request fork=packet(SUCRUNE_BROKER_FORK_SESSION);
+    add_cloexec_token(&fork,tcp.token);
+    CHECK(exchange(parent,&fork,NULL).result==-EOPNOTSUPP);
+    add_cloexec_token(&fork,udp.token);
+    struct client child={.fd=-1,.done=-1};
+    struct sucrune_response response=exchange(parent,&fork,&child.fd);
+    uint64_t expected=(UINT64_C(1)<<(tcp.token&63)) | (UINT64_C(1)<<(udp.token&63));
+    CHECK(response.result==0 && response.size==8 && child.fd>=0);
+    CHECK((sucrune_net_u32(response.data)|((uint64_t)sucrune_net_u32(response.data+4)<<32))==expected);
+    CHECK(simple(child,SUCRUNE_NET_LISTEN,tcp.token,2)==-EOPNOTSUPP);
+    struct sucrune_request route=address_request(SUCRUNE_NET_CONNECT,udp.token,53);
+    CHECK(exchange(child,&route,NULL).result==-EOPNOTSUPP);
+    struct sucrune_guest_network inherited;
+    sucrune_guest_network_init(&inherited,child.fd);
+    int alias=fcntl(tcp.fd,F_DUPFD_CLOEXEC,3);
+    CHECK(alias>=0 && sucrune_guest_network_restore_tcp(&inherited,alias,(uint64_t)tcp.token)==0);
+    CHECK(sucrune_guest_network_commit_exec(&inherited)==-EOPNOTSUPP);
+    CHECK(!close(alias));
+    struct client grandchild={.fd=-1,.done=-1};
+    response=exchange(child,&fork,&grandchild.fd);
+    CHECK(response.result==0 && response.size==8 && grandchild.fd>=0);
+    CHECK(simple(grandchild,SUCRUNE_NET_RELEASE,udp.token,0)==0);
+    CHECK(!close(grandchild.fd));
+    CHECK(simple(child,SUCRUNE_NET_EXEC_KEEP,0,0)==0);
+    CHECK(simple(child,SUCRUNE_NET_RELEASE,tcp.token,0)==-EBADF);
+    CHECK(simple(parent,SUCRUNE_NET_NAME,udp.token,0)==0);
+    CHECK(!close(child.fd));
+    release(parent,udp);
+    CHECK(exchange(parent,&fork,NULL).result==-EBADF);
+    fork.size=8;
+    struct sucrune_request bind=address_request(SUCRUNE_NET_BIND,tcp.token,0);
+    CHECK(exchange(parent,&bind,NULL).result==0);
+    response=exchange(parent,&fork,&child.fd);
+    CHECK(response.result==0 && response.size==8 && child.fd>=0);
+    CHECK(simple(parent,SUCRUNE_NET_LISTEN,tcp.token,2)==0);
+    /* Parent transitioned this OFD. Its raw descendants must not promote it. */
+    response=exchange(child,&fork,&grandchild.fd);
+    CHECK(response.result==0 && response.size==8 && grandchild.fd>=0);
+    CHECK(!close(grandchild.fd) && !close(child.fd));
+    response=exchange(parent,&fork,&child.fd);
+    CHECK(response.result==0 && !response.size && child.fd>=0);
+    CHECK(simple(child,SUCRUNE_NET_NAME,tcp.token,0)==0 && !close(child.fd));
+    release(parent,tcp);
+    finish(parent); passed++;
 }
 static void listener_fork_exec(const char *workspace, int domain) {
     struct client parent = start(workspace, SUCRUNE_NETWORK_LOOPBACK);
@@ -805,6 +903,17 @@ static void outbound_policy_without_external_traffic(void) {
     CHECK(sucrune_network_set_hooks(&network, &hooks) == 0);
     struct remote_socket tcp = manager_socket(&network, SOCK_STREAM);
     struct remote_socket udp = manager_socket(&network, SOCK_DGRAM);
+    struct sucrune_network_broker child;
+    CHECK(sucrune_network_init(&child,SUCRUNE_NETWORK_OUTBOUND)==0);
+    struct sucrune_request fork=packet(SUCRUNE_BROKER_FORK_SESSION);
+    struct sucrune_response reply={0};
+    add_cloexec_token(&fork,tcp.token);
+    add_cloexec_token(&fork,udp.token);
+    CHECK(sucrune_network_fork_snapshot(&child,&network,&fork,&reply)==0 && reply.size==8 && child.count==2);
+    struct sucrune_request denied=address_request(SUCRUNE_NET_CONNECT,udp.token,53);
+    CHECK(dispatch(&child,&denied,NULL).result==-EOPNOTSUPP);
+    CHECK(seen.selections==0 && !seen.registered);
+    sucrune_network_destroy(&child);
     struct sucrune_request request = address_request(SUCRUNE_NET_CONNECT, tcp.token, 443U);
     static const unsigned char external[] = {192, 0, 2, 19};
     memcpy(request.data + 4U, external, sizeof(external));
@@ -826,7 +935,6 @@ static void outbound_policy_without_external_traffic(void) {
     request.args[0] = tcp.token;
     request.args[1] = 1;
     CHECK(dispatch(&network, &request, NULL).result == 0);
-    struct sucrune_network_broker child;
     CHECK(sucrune_network_init(&child, SUCRUNE_NETWORK_LOOPBACK) == 0);
     CHECK(sucrune_network_fork_connected(&child, &network) == -EINVAL && child.count == 0U);
     CHECK(sucrune_network_init(&child, SUCRUNE_NETWORK_OUTBOUND) == 0);
@@ -899,6 +1007,13 @@ static void managed_dns_route_and_generation(void) {
     struct sucrune_request connect_dns = address_request(SUCRUNE_NET_CONNECT, udp.token, 53U);
     connect_dns.data[7] = 53U;
     CHECK(dispatch(&network, &connect_dns, NULL).result == 0 && seen.registered == 1);
+    struct sucrune_request fork=packet(SUCRUNE_BROKER_FORK_SESSION);
+    struct sucrune_response refusal={0};
+    struct sucrune_network_broker child;
+    CHECK(sucrune_network_init(&child,SUCRUNE_NETWORK_OUTBOUND)==0);
+    add_cloexec_token(&fork,udp.token);
+    CHECK(sucrune_network_fork_snapshot(&child,&network,&fork,&refusal)==-EOPNOTSUPP);
+    CHECK(!child.count && seen.registered==1 && !seen.removed);
     struct sucrune_request name = packet(SUCRUNE_NET_NAME);
     name.args[0] = udp.token;
     name.args[1] = 1;
@@ -934,6 +1049,8 @@ int main(void) {
     icmp_echo(absolute, AF_INET); icmp_echo(absolute, AF_INET6);
     build_udp_ephemeral_listener(AF_INET); build_udp_ephemeral_listener(AF_INET6);
     connected_fork_exec(absolute);
+    fork_refusal_diagnostic(absolute);
+    preexec_sockets(absolute);
     listener_fork_exec(absolute, AF_INET);
     listener_fork_exec(absolute, AF_INET6);
     scoped_socket_snapshots(absolute);

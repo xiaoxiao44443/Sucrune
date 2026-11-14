@@ -96,11 +96,19 @@ enum sucrune_write_scope { SUCRUNE_WRITE_UNRESTRICTED, SUCRUNE_WRITE_READ_ONLY, 
 /* Private broker protocol operation, not a forwarded Linux syscall. Commit it
  * only after a replacement image is ready. No arguments or payload are valid. */
 #define SUCRUNE_BROKER_EXEC_COMMIT 0x53550001U
-/* Fork a per-process broker session. Empty request with zero arguments. A
+/* Fork a per-process broker session. The optional payload lists u64le tokens
+ * whose guest aliases all have FD_CLOEXEC. Success optionally returns an
+ * 8-byte slot mask of independently held, pre-exec-only socket resources. A
  * successful empty reply has result=0 and exactly one connected AF_UNIX
  * SOCK_SEQPACKET right. Child cwd/descriptor flags are copied. Its file slots
  * reference the same open file descriptions. All sessions retain completion. */
 #define SUCRUNE_BROKER_FORK_SESSION 0x53550002U
+/* args[0]=1 requests diagnostic data on a network-table refusal only.
+ * A refusal carries a little-endian opaque token followed by 8 state bytes:
+ * type, local port assigned, listening, TCP_INFO state, explicitly bound,
+ * managed DNS registered, Android network selected, reserved. 255=unavailable. */
+#define SUCRUNE_FORK_TRACE_SOCKET 1U
+#define SUCRUNE_FORK_TRACE_BYTES 16U
 /* Borrow the original O_RDONLY/O_RDWR regular file for a non-executable
  * MAP_SHARED. args={handle,write_requested,0,0}, no payload. Success returns
  * one CLOEXEC right. The runner closes it immediately after mmap. */

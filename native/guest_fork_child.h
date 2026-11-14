@@ -14,9 +14,9 @@ struct sucrune_fork_launch {
     unsigned int fd_limit;
     unsigned int fd_flags[SUCRUNE_LINUX_FD_LIMIT];
     unsigned char proc_stat_resource[SUCRUNE_LINUX_FD_LIMIT];
-    /* Bound loopback datagrams can be closed by the pre-exec child. Their
-     * data path requires the full runner's destination/source checks. */
-    unsigned char udp_resource[SUCRUNE_LINUX_FD_LIMIT];
+    /* These OFDs support descriptor operations, but no unchecked socket I/O
+     * or exec retention in the pre-exec child. Indexed by resource, not alias. */
+    unsigned char preexec_network[SUCRUNE_LINUX_FD_LIMIT];
     struct sucrune_exec_fd metadata[SUCRUNE_LINUX_FD_LIMIT];
 };
 _Noreturn void sucrune_fork_child_start(struct sucrune_fork_launch *launch,

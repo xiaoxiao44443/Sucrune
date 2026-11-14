@@ -1,4 +1,5 @@
 #include "guest_fork_child.h"
+#include "guest_fork_network.h"
 #include "guest_local_io.h"
 #include "guest_shebang.h"
 #include "guest_fork_arena.h"
@@ -235,6 +236,33 @@ static RAW_FN void child_refusal(const char *reason,size_t length,int fd) {
     (void)R3(SYS_writev,STDERR_FILENO,line,sizeof(line)/sizeof(line[0]));
 }
 #define CHILD_REFUSAL(reason,fd) child_refusal(reason,sizeof(reason)-1U,fd)
+static RAW_FN void trace_nested_socket(void) {
+    if (!active.launch->snapshot.trace_faults || active.reply.size!=SUCRUNE_FORK_TRACE_BYTES) return;
+    const unsigned char *data=active.reply.data;
+    uint64_t token=sucrune_net_u32(data)|((uint64_t)sucrune_net_u32(data+4)<<32U);
+    int first=-1,cloexec=-1,aliases=0,kept=0;
+    for(unsigned int i=0;i<active.launch->fd_limit;i++) {
+        if(active.launch->metadata[i].network_token!=token) continue;
+        int closed=(active.launch->fd_flags[i]&FD_CLOEXEC)!=0;
+        if(first<0) {first=(int)i;cloexec=closed;}
+        aliases++;if(!closed) kept++;
+    }
+    static const char *const labels[]={"[sucrune-fork] nested-rejected-socket guest_fd=", " type=",
+        " local_port_set="," acceptconn="," tcp_state="," bound="," dns="," network_selected=",
+        " cloexec="," aliases="," exec_aliases="};
+    int values[]={first,data[8],data[9],data[10],data[11],data[12],data[13],data[14],cloexec,aliases,kept};
+    char text[sizeof(values)/sizeof(values[0])][16];
+    struct iovec line[2*sizeof(values)/sizeof(values[0])+1];
+    size_t count=0;
+    for(size_t i=0;i<sizeof(values)/sizeof(values[0]);i++) {
+        size_t size=0;while(labels[i][size]) size++;
+        line[count++]=(struct iovec){(void *)labels[i],size};
+        char *value=values[i]<0 ? "-" : decimal(text[i],values[i]);
+        line[count++]=(struct iovec){value,values[i]<0 ? 1U : (size_t)(text[i]+15-value)};
+    }
+    line[count++]=(struct iovec){"\n",1U};
+    (void)R3(SYS_writev,STDERR_FILENO,line,count);
+}
 static RAW_FN long transact_right(int *received) {
     struct sucrune_request *r=&active.request;
     struct sucrune_response *response=&active.reply;
@@ -294,12 +322,19 @@ static RAW_FN long nested_fork_launch(void) {
     int completion[2]={-1,-1};
     void *arena=NULL;
     begin_request(SUCRUNE_BROKER_FORK_SESSION);
+    fork_network_request(active.launch, &active.request);
+    if(active.launch->snapshot.trace_faults) active.request.args[0]=SUCRUNE_FORK_TRACE_SOCKET;
     result=transact_right(&broker);
-    if(result==-EOPNOTSUPP) CHILD_REFUSAL("nested-broker-session",-1);
+    if(result==-EOPNOTSUPP) {
+        CHILD_REFUSAL("nested-broker-session",-1);
+        trace_nested_socket();
+    }
     if(result==0) {
         pid_t parent=active.pid;
         struct sucrune_fork_launch launch;
         bytes_copy(&launch,active.launch,sizeof(launch));
+        result=fork_network_reply(&launch,&active.reply);
+        if(result<0) goto cleanup;
         bytes_copy(&launch.snapshot.cpu,&active.nested_cpu,sizeof(active.nested_cpu));
         launch.snapshot.tls=active.nested_tls;
         launch.snapshot.child_tid=active.nested_ctid;
@@ -319,6 +354,7 @@ static RAW_FN long nested_fork_launch(void) {
             if(result==0) sucrune_fork_child_start(&launch,channel[1],parent);
         }
     }
+cleanup:
     if(broker>=0) (void)R1(SYS_close,broker);
     (void)R1(SYS_close,channel[1]);
     if(result>0) {
@@ -475,7 +511,7 @@ static RAW_FN void record_new(int slot,int kind,int flags,int pty,int number) {
     int id=new_resource();
     if(id<0) die(125);
     active.proc_stat_resource[id]=0;
-    active.launch->udp_resource[id]=0;
+    active.launch->preexec_network[id]=0;
     active.launch->metadata[slot]=(struct sucrune_exec_fd){.resource=id,.kind=kind,
         .status_flags=flags,.pty_kind=pty,.pty_number=number,.local_alias=-1,.broker_handle=-1};
 }
@@ -962,8 +998,8 @@ static RAW_FN long prepare_exec_entries(void) {
     /* Check every alias before updating any broker-side CLOEXEC flags. */
     for(unsigned int i=0;i<active.launch->fd_limit;i++) {
         int resource=active.launch->metadata[i].resource;
-        if(resource>=0 && active.launch->udp_resource[resource] && active.launch->fd_flags[i]==0U) {
-            CHILD_REFUSAL("exec-keep-udp",(int)i);return -EOPNOTSUPP;
+        if(resource>=0 && active.launch->preexec_network[resource] && active.launch->fd_flags[i]==0U) {
+            CHILD_REFUSAL("exec-keep-preexec-socket",(int)i);return -EOPNOTSUPP;
         }
     }
     for(unsigned int i=0;i<active.launch->fd_limit;i++) {
@@ -1198,11 +1234,11 @@ static RAW_FN int child_ll_special_open(int id, uint64_t flags, int directory) {
 }
 static RAW_FN long dispatch(int op,const uint64_t *a) {
     int fd=local_fd(a[0]),handle=file_handle(a[0]);
-    int udp=fd>=0 && active.launch->udp_resource[active.launch->metadata[a[0]].resource];
+    int limited_socket=fd>=0 && active.launch->preexec_network[active.launch->metadata[a[0]].resource];
     if(is_net_dir(a[0]) && (op==63 || op==65 || op==67 || op==69)) return -EISDIR;
-    /* Raw read/write would skip datagram peer validation. Only the full
-     * runner implements that path. Do not turn its kernel OFD blocking. */
-    if (udp && (op==63 || op==64 || op==65 || op==66)) return -EOPNOTSUPP;
+    /* A parent can still change this shared kernel socket before child exec.
+     * Never skip its network policy checks via raw read/write or fcntl. */
+    if (limited_socket && (op==63 || op==64 || op==65 || op==66)) return -EOPNOTSUPP;
     switch(op) {
     case SUCRUNE_LL_PRCTL: case SUCRUNE_LL_CREATE: case SUCRUNE_LL_ADD: case SUCRUNE_LL_RESTRICT:
         return child_ll_call(op, a);
@@ -1266,8 +1302,8 @@ static RAW_FN long dispatch(int op,const uint64_t *a) {
             return result;
         }
         if(handle>=0 && (a[1]==F_GETFL || a[1]==F_SETFL)) {begin_request(25);active.request.args[0]=handle;active.request.args[1]=(int64_t)a[1];active.request.args[2]=(int64_t)a[2];return transact();}
-        if(udp && a[1]==F_GETFL) return active.launch->metadata[a[0]].status_flags;
-        if(udp && a[1]==F_SETFL) return -EOPNOTSUPP;
+        if(limited_socket && a[1]==F_GETFL) return active.launch->metadata[a[0]].status_flags;
+        if(limited_socket && a[1]==F_SETFL) return -EOPNOTSUPP;
         if(a[1]==F_GETFL) return R3(SYS_fcntl,fd,F_GETFL,0);
         if(a[1]==F_SETFL) {
             if((a[2]&~(uint64_t)(O_ACCMODE|O_NONBLOCK|O_APPEND|O_LARGEFILE))!=0U) return -EINVAL;

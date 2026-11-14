@@ -138,6 +138,12 @@ static int optional_read_operation(uint32_t operation) {
 static int response_valid(uint32_t operation, const struct sucrune_response *response, size_t bytes, int fd) {
     if (bytes < offsetof(struct sucrune_response, data) || response->magic != SUCRUNE_BROKER_MAGIC ||
         response->size > SUCRUNE_IO_LIMIT || bytes != offsetof(struct sucrune_response, data) + response->size) return 0;
+    if (operation==SUCRUNE_BROKER_FORK_SESSION && response->size==8U)
+        return response->result==0 && fd>=0 && (sucrune_net_u32(response->data) || sucrune_net_u32(response->data+4));
+    if (operation==SUCRUNE_BROKER_FORK_SESSION && response->size==SUCRUNE_FORK_TRACE_BYTES) {
+        uint64_t token=sucrune_net_u32(response->data)|((uint64_t)sucrune_net_u32(response->data+4)<<32U);
+        return response->result==-EOPNOTSUPP && fd<0 && sucrune_net_token_valid((int64_t)token);
+    }
     if (operation==SUCRUNE_BROKER_FORK_SESSION || operation==SUCRUNE_BROKER_MAP_FILE)
         return response->size==0U && ((response->result==0 && fd>=0) || (response->result<0 && fd<0));
     if (optional_read_operation(operation))

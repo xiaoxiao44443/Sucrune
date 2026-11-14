@@ -2,6 +2,7 @@
 #include <errno.h>
 #if defined(__aarch64__)
 #include "guest_fork_child.h"
+#include "guest_fork_network.h"
 #include "broker_transport.h"
 #include "pty_broker.h"
 #include <fcntl.h>
@@ -254,27 +255,32 @@ static void trace_fork_refusal(const struct sucrune_process_snapshot *snapshot,c
     int n=snprintf(text,sizeof(text),"[sucrune-fork] unsupported %s guest_fd=%d kind=%d state=%d\n",reason,guest_fd,kind,state);
     if(n>0 && (size_t)n<sizeof(text)) (void)write(STDERR_FILENO,text,(size_t)n);
 }
-static void trace_broker_network(const struct sucrune_process_snapshot *snapshot) {
-    if (!snapshot->trace_faults) return;
+static void trace_broker_network(const struct sucrune_process_snapshot *snapshot,
+        const struct sucrune_response *response) {
+    if (!snapshot->trace_faults || response->size!=SUCRUNE_FORK_TRACE_BYTES) return;
+    const unsigned char *data=response->data;
+    uint64_t refused=sucrune_net_u32(data)|((uint64_t)sucrune_net_u32(data+4)<<32U);
     const struct sucrune_fd_table *table=snapshot->descriptors;
-    unsigned int printed=0;
-    for(unsigned int i=0;i<table->limit && printed<8U;i++) {
+    int first=-1,cloexec=-1;
+    unsigned int aliases=0,kept=0;
+    for(unsigned int i=0;i<table->limit;i++) {
         int id=table->entries[i].resource;
         if(id<0 || (unsigned int)id>=table->limit) continue;
         const struct sucrune_fd_resource *r=&table->resources[id];
-        if(r->kind!=SUCRUNE_FD_LOCAL || !sucrune_guest_network_token(snapshot->network,r->handle)) continue;
-        int type=sucrune_guest_network_type(snapshot->network,r->handle);
-        if(type==SOCK_DGRAM) {
-            trace_fork_refusal(snapshot,"broker-udp",(int)i,type,sucrune_guest_network_udp_state(snapshot->network,r->handle));
-        } else {
-            struct sockaddr_storage address;socklen_t n=sizeof(address),len=sizeof(int);
-            int listener=0;
-            (void)getsockopt(r->handle,SOL_SOCKET,SO_ACCEPTCONN,&listener,&len);
-            int connected=getpeername(r->handle,(struct sockaddr *)&address,&n)==0;
-            trace_fork_refusal(snapshot,"broker-tcp",(int)i,type,listener ? 2 : connected);
+        if(r->kind!=SUCRUNE_FD_LOCAL || sucrune_guest_network_token(snapshot->network,r->handle)!=refused) continue;
+        int closed=(table->entries[i].flags&FD_CLOEXEC)!=0;
+        if(first<0) {
+            first=(int)i;
+            cloexec=closed;
         }
-        printed++;
+        aliases++;
+        if(!closed) kept++;
     }
+    char text[256];
+    int n=snprintf(text,sizeof(text),"[sucrune-fork] rejected-socket guest_fd=%d type=%u local_port_set=%u "
+        "acceptconn=%u tcp_state=%u bound=%u dns=%u network_selected=%u cloexec=%d aliases=%u exec_aliases=%u\n",
+        first,data[8],data[9],data[10],data[11],data[12],data[13],data[14],cloexec,aliases,kept);
+    if(n>0 && (size_t)n<sizeof(text)) (void)write(STDERR_FILENO,text,(size_t)n);
 }
 int64_t sucrune_processes_fork(struct sucrune_process_group *group,const struct sucrune_process_snapshot *snapshot,struct sucrune_vfork_lease *lease) {
     if(group==NULL || snapshot==NULL || lease==NULL || snapshot->descriptors==NULL || snapshot->space==NULL || snapshot->fixed_space==NULL || snapshot->broker<0 || snapshot->signal_actions==NULL) return -EINVAL;
@@ -307,18 +313,18 @@ int64_t sucrune_processes_fork(struct sucrune_process_group *group,const struct 
         group->launch.fd_flags[i]=table->entries[i].flags;
         meta->resource=resource;meta->kind=(int32_t)table->resources[resource].kind;
         meta->status_flags=table->resources[resource].status_flags;
-        group->launch.udp_resource[resource]=0;
+        group->launch.preexec_network[resource]=0;
         if(table->resources[resource].kind==SUCRUNE_FD_LOCAL) {
             meta->network_token=sucrune_guest_network_token(snapshot->network,table->resources[resource].handle);
             if (meta->network_token != 0) {
                 int handle=table->resources[resource].handle;
                 if (sucrune_guest_network_type(snapshot->network,handle)==SOCK_DGRAM) {
-                    if (!snapshot->build_profile ||
-                        sucrune_guest_network_udp_state(snapshot->network,handle)!=SUCRUNE_UDP_BOUND) {
+                    if (!(table->entries[i].flags & SUCRUNE_FD_CLOEXEC) && (!snapshot->build_profile ||
+                        sucrune_guest_network_udp_state(snapshot->network,handle)!=SUCRUNE_UDP_BOUND)) {
                         trace_fork_refusal(snapshot,"udp-profile-or-state",(int)i,SOCK_DGRAM,sucrune_guest_network_udp_state(snapshot->network,handle));
                         result=-EOPNOTSUPP;goto done;
                     }
-                    group->launch.udp_resource[resource]=1;
+                    group->launch.preexec_network[resource]=1;
                 } else if ((meta->status_flags&O_NONBLOCK)==0) {
                     trace_fork_refusal(snapshot,"blocking-socket",(int)i,sucrune_guest_network_type(snapshot->network,handle),0);
                     result=-EOPNOTSUPP;goto done;
@@ -361,13 +367,18 @@ int64_t sucrune_processes_fork(struct sucrune_process_group *group,const struct 
         group->launch.aliases[i]=alias;
     }
     struct sucrune_request request={.magic=SUCRUNE_BROKER_MAGIC,.operation=SUCRUNE_BROKER_FORK_SESSION};
+    fork_network_request(&group->launch, &request);
+    if(snapshot->trace_faults) request.args[0]=SUCRUNE_FORK_TRACE_SOCKET;
     struct sucrune_response response;
     int child_broker=-1;
     result=sucrune_broker_exchange(snapshot->broker,&request,&response,&child_broker,2000);
-    if(result==0) result=response.result;
-    if(result==-EOPNOTSUPP) {
-        trace_fork_refusal(snapshot,"broker-session",-1,0,0);
-        trace_broker_network(snapshot);
+    if(result==0) {
+        result=response.result;
+        if(result==0) result=fork_network_reply(&group->launch,&response);
+        if(result==-EOPNOTSUPP) {
+            trace_fork_refusal(snapshot,"broker-session",-1,0,0);
+            trace_broker_network(snapshot,&response);
+        }
     }
     if(result!=0 || child_broker<0) {if(child_broker>=0) (void)close(child_broker);if(result==0) result=-EPROTO;goto done;}
     group->launch.broker=child_broker;

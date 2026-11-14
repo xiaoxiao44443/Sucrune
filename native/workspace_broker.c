@@ -1842,8 +1842,9 @@ static void destroy_server(struct broker *b) {
     if(b->completion>=0) (void)close(b->completion);
     free(b);
 }
-static int fork_session(struct broker *parent,const struct sucrune_request *request) {
-    if(request->size!=0U || request->reserved!=0U || request->args[0]!=0 || request->args[1]!=0 ||
+static int fork_session(struct broker *parent,const struct sucrune_request *request,struct sucrune_response *response) {
+    if(request->size>8U*SUCRUNE_NET_RESOURCE_LIMIT || request->size%8U || request->reserved!=0U ||
+       (request->args[0]!=0 && request->args[0]!=SUCRUNE_FORK_TRACE_SOCKET) || request->args[1]!=0 ||
        request->args[2]!=0 || request->args[3]!=0) return -EINVAL;
     unsigned int count=atomic_load_explicit(&parent->family->sessions,memory_order_acquire);
     do {if(count>=17U) return -EAGAIN;}
@@ -1894,10 +1895,13 @@ static int fork_session(struct broker *parent,const struct sucrune_request *requ
         (void)atomic_fetch_add_explicit(&child->status[i]->refs,1U,memory_order_relaxed);
     }
     result=setup_network(child,parent->network.policy);
-    if(result==0) result=sucrune_network_fork_connected(&child->network,&parent->network);
+    if(result==0) {
+        result=sucrune_network_fork_snapshot(&child->network,&parent->network,request,response);
+    }
     if(result==0) result=start_server(child);
     if(result==0) return pair[1];
 failed:
+    if(result!=-EOPNOTSUPP || response->size!=SUCRUNE_FORK_TRACE_BYTES) response->size=0;
     if(pair[1]>=0) (void)close(pair[1]);
     destroy_server(child);
     return result;
@@ -1911,8 +1915,9 @@ static void *serve(void *argument) {
         if (sucrune_broker_receive_request(b->socket, &request, -1) != 0) break;
         int send_fd = -1;
         if(request.operation==SUCRUNE_BROKER_FORK_SESSION) {
-            int session=fork_session(b,&request);
-            response=(struct sucrune_response){.magic=SUCRUNE_BROKER_MAGIC,.result=session<0 ? session : 0};
+            response=(struct sucrune_response){.magic=SUCRUNE_BROKER_MAGIC};
+            int session=fork_session(b,&request,&response);
+            response.result=session<0 ? session : 0;
             if(session>=0) send_fd=session;
         } else if (request.operation == SUCRUNE_BROKER_MAP_FILE) {
             int fd = shared_mapping_file(b, &request);
