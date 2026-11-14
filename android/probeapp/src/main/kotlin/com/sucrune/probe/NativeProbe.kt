@@ -27,6 +27,7 @@ internal object NativeProbe {
         build: Boolean, scope: Int, guestPath: String, image: ByteArray): IntArray
     // Typed POSIX removal relative to a directory FD already held by the Android host.
     @JvmStatic external fun unlinkDirectoryEntry(parentFd: Int, child: String, directory: Boolean): Int
+    @JvmStatic external fun directoryEntryBirthMillis(parentFd: Int, child: String, inode: Long): Long
     @JvmStatic external fun renameDirectoryEntry(fromFd: Int, fromName: String, toFd: Int, toName: String, flags: Int): Int
     @JvmStatic external fun directoryOpenFlag(): Int
     @JvmStatic external fun checkDocumentOpenMode(fd: Int, access: Int, append: Boolean): Int
