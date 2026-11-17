@@ -6,6 +6,7 @@
 #include "workspace_broker.h"
 #include "workspace_locks.h"
 #include "guest_abi.h"
+#include "guest_limits.h"
 #include "guest_proc.h"
 #include "linux_elf.h"
 #include "pty_child.h"
@@ -1705,14 +1706,18 @@ static RAW_FN long dispatch(int op,const uint64_t *a) {
         return R2(SYS_getgroups,count,a[1]);
     }
     case 163: { /* getrlimit fallback on AArch64. */
+        if(a[1]==0U) return -EFAULT;
         uint64_t query[4]={0,a[0],0,a[1]};return dispatch(261,query);
     }
-    case 261: { /* JDK's pre-exec closeDescriptors() falls back to _SC_OPEN_MAX. */
+    case 261: { /* Preserve virtual process limits across fork, before exec. */
         if(a[0]!=0U || a[2]!=0U) return -EPERM;
-        if(a[1]!=RLIMIT_NOFILE) return -ENOSYS;
+        const uint32_t resource=(uint32_t)a[1];
+        if(resource!=RLIMIT_NOFILE && resource!=RLIMIT_STACK) return -ENOSYS;
         if(a[3]!=0U) {
             if(!allowed((uintptr_t)a[3],sizeof(struct rlimit),1)) return -EFAULT;
-            struct rlimit limit={active.launch->fd_limit,active.launch->fd_limit};
+            /* Fork inherits the process limit, including when called from a pthread. */
+            const rlim_t capacity=resource==RLIMIT_STACK ? SUCRUNE_GUEST_STACK_SIZE : active.launch->fd_limit;
+            struct rlimit limit={capacity,capacity};
             bytes_copy((void *)(uintptr_t)a[3],&limit,sizeof(limit));
         }
         return 0;

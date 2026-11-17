@@ -1,0 +1,222 @@
+{
+  "schema_version": 1,
+  "checked_at_utc": "2026-11-17T16:22:35.815574+00:00",
+  "scope": "8 MiB guest main-stack capacity and process-limit queries; standalone normal-app Android execution, not a model/Agent acceptance run",
+  "source_base_commit": "f9eb0a1f51c256c151fd63e6d4503c7335c8c11a",
+  "source_state": "Uncommitted stack changes, identified by source hashes below",
+  "source_sha256": {
+    "native/guest_limits.h": "b15be8ed416b0bb14abf4d1a34ed0521fe72973f112f14d7e10f89752f2ce7c2",
+    "native/shell_runtime.c": "7fe2a3053b680c58704c4fd50fdc70ad52a71df6b30565c781f83c09cc3b3b87",
+    "native/guest_fork_child.c": "d84426e0f0cc423e7de72fcb75639f705d57fc1d437e2f3c391747c75ad9e600",
+    "native/programs/linux_thread_smoke.c": "6fb26fe4e7e73a6641939507cf1a4dcc61c1b25ae30b2a6b95145b257ece7b6c",
+    "android/probeapp/src/androidTest/kotlin/com/sucrune/probe/tests/LinuxChecks.kt": "11d8346fe368876a15f061a7b908588c06112be26db680261c9a87db35a1a25d",
+    "android/probeapp/src/androidTest/kotlin/com/sucrune/probe/tests/DshProfileChecks.kt": "276e30fc5c694cfa5a80fb88a9991fa95e8add18f58225149cd921fd78958685"
+  },
+  "platform": {
+    "android_version": "15",
+    "api_level": 35,
+    "abi": "arm64-v8a",
+    "page_size": 4096,
+    "worker_identity": "isolated_runtime",
+    "debuggable": false,
+    "root_used": false,
+    "foreground_validation": true
+  },
+  "policy": {
+    "usable_main_stack_bytes": 8388608,
+    "guard_pages": 2,
+    "rlimit_stack_soft_and_hard_bytes": 8388608,
+    "linux_fd_limit": 1024,
+    "limit_setters": "rejected; Android host limits unchanged",
+    "pthread_stack_policy": "guest libc owns allocation; explicit test requests 4 MiB"
+  },
+  "stack_exercise": {
+    "written_and_read_back_bytes_per_path": 3145728,
+    "paths": [
+      "main",
+      "explicit 4 MiB pthread",
+      "fork child",
+      "fork-child exec",
+      "parent exec"
+    ],
+    "queries": [
+      "libc getrlimit",
+      "raw getrlimit",
+      "prlimit64",
+      "STACK and NOFILE",
+      "32-bit resource truncation",
+      "EFAULT for null/invalid output",
+      "EPERM for setters and foreign PID"
+    ],
+    "cleanup": "thread/process counts, joins/waits and all four execution cleanup barriers checked"
+  },
+  "android_runs": {
+    "stack_focus": {
+      "expected_tests": 1,
+      "passed": 1,
+      "failed": 0,
+      "instrumentation_code": -1,
+      "cases": {
+        "linux_stack_main_pthread_fork_exec": "PASS"
+      },
+      "raw_log_sha256": "a8a48ce8350573bbf9b168a8384082c39caffefab28da8b8acff97f178a43aec"
+    },
+    "linux_node_dsh_sdk": {
+      "expected_tests": 38,
+      "passed": 38,
+      "failed": 0,
+      "instrumentation_code": -1,
+      "cases": {
+        "linux_import_upstream": "PASS",
+        "linux_dynamic_hello": "PASS",
+        "linux_last_instruction_trap": "PASS",
+        "linux_loader_dependency_list": "PASS",
+        "linux_argv_and_reuse": "PASS",
+        "linux_invalid_image_and_permissions": "PASS",
+        "linux_project_boundary": "PASS",
+        "linux_runner_timeout": "PASS",
+        "linux_runner_cancel_and_closed_stdin": "PASS",
+        "linux_runner_exit_without_stdin_read": "PASS",
+        "linux_signal_delivery_and_return": "PASS",
+        "linux_stack_main_pthread_fork_exec": "PASS",
+        "linux_thread_parallel_and_join": "PASS",
+        "linux_thread_exit_group": "PASS",
+        "linux_local_io_concurrency": "PASS",
+        "linux_node_version": "PASS",
+        "linux_node_javascript": "PASS",
+        "linux_node_process_title": "PASS",
+        "linux_node_jitless": "PASS",
+        "linux_node_fs_workflow": "PASS",
+        "linux_node_esm_argv_unicode": "PASS",
+        "linux_node_timers_promises": "PASS",
+        "linux_node_crypto_workflow": "PASS",
+        "linux_node_worker_shared_atomics": "PASS",
+        "linux_node_jit_optimization": "PASS",
+        "linux_node_interactive_roundtrip_eof": "PASS",
+        "linux_node_interactive_empty_cancel": "PASS",
+        "linux_node_interactive_empty_timeout": "PASS",
+        "linux_node_interactive_guest_closes_stdin": "PASS",
+        "linux_node_parallel_projects": "PASS",
+        "linux_dsh_import_official_cli": "PASS",
+        "linux_dsh_version": "PASS",
+        "linux_dsh_help": "PASS",
+        "linux_dsh_native_addon": "PASS",
+        "linux_dsh_profile_prepare": "PASS",
+        "linux_dsh_profile_install_bundle": "PASS",
+        "linux_dsh_sdk_minimal_eof": "PASS",
+        "linux_dsh_sdk_initialize_shutdown": "PASS"
+      },
+      "raw_log_sha256": "95343f659315019ad38c4608d9aae0b476580d5a8ce28cc98963b448da8cdd59"
+    },
+    "bundled_exec": {
+      "expected_tests": 11,
+      "passed": 11,
+      "failed": 0,
+      "instrumentation_code": -1,
+      "cases": {
+        "exec_shell_lua_artifacts": "PASS",
+        "exec_failure_and_redirection": "PASS",
+        "exec_static_shell_static_chain": "PASS",
+        "exec_nested_shell_replacement": "PASS",
+        "exec_native_state_preserved": "PASS",
+        "exec_invalid_requests_preserve_image": "PASS",
+        "exec_standard_stream_cloexec": "PASS",
+        "exec_chain_limit": "PASS",
+        "exec_deadline_and_reuse": "PASS",
+        "exec_cancel_and_reuse": "PASS",
+        "exec_parallel_projects": "PASS"
+      },
+      "raw_log_sha256": "2c38482816d7e2209b304e55afdad6ede7ab21a6577ad86700a8f3fa45566477"
+    }
+  },
+  "fixture_repair": {
+    "initial_run": {
+      "passed": 34,
+      "failed": 4
+    },
+    "cause": "SDK preparation required 28 rootfs files, but the pinned generator and manifest include 29 with librt.so.1; four dependent checks did not run",
+    "change": "Update expected count to 29; retain all size/SHA/path checks and report actual count",
+    "final_full_suite_rerun": true,
+    "note": "Focus and exec runs preceded the test-only fixture assertion update; production runtime is identical"
+  },
+  "fixtures": {
+    "node": "24.22.2",
+    "glibc": "2.36",
+    "dsh_cli_sdk": "0.2.2-rc.1"
+  },
+  "host_tests": {
+    "passed": true,
+    "groups": 6,
+    "scope": "Native model/ownership/address-codec checks and Windows virtual-memory adapter; no Linux guest execution.",
+    "groups_detail": [
+      {
+        "name": "guest_space_invariants",
+        "output": "Guest space checks: 21/21 passed; sparse 64 GiB, aligned gaps, VMA transitions, snapshot preservation, explicit anonymous JIT policy and private msync."
+      },
+      {
+        "name": "guest_signal_model",
+        "output": "guest_signals: 8 host groups passed; native handler execution is not claimed"
+      },
+      {
+        "name": "guest_fd_ownership",
+        "output": "Guest FD ownership invariants: 18/18 passed (pure table tests; no Linux guest execution)."
+      },
+      {
+        "name": "guest_gate_registry",
+        "output": "Guest gate registry checks: 9/9 passed; 64 slots, legacy fallback, 16000 concurrent ownership cycles and 1000 publication handshakes."
+      },
+      {
+        "name": "linux_filter_interpreter",
+        "output": "Linux filter checks: 134868 decisions across 4100 source-generated configurations passed."
+      },
+      {
+        "name": "network_probe_loopback_addresses",
+        "output": "network loopback address checks passed: 9238"
+      }
+    ]
+  },
+  "build": {
+    "sucrune_standard_android": "passed: both ABIs, validation APK/test APK, lint",
+    "sucrune_lint": {
+      "errors": 0,
+      "warnings": 4
+    },
+    "sugar_standard_android": "passed: debug assemble and lint; JVM test tasks UP-TO-DATE",
+    "sugar_lint": {
+      "errors": 0,
+      "warnings": 79
+    },
+    "sugar_cached_unit_tests": {
+      "total": 141,
+      "failures": 0,
+      "rerun_this_session": false
+    },
+    "sugar_packaged_dsh": "0.2.2-rc.3",
+    "sugar_dsh_static_compatibility_check": "passed"
+  },
+  "artifacts": {
+    "probe_apk_sha256": "458173f6336f90489d4f5543f020b7357d70c9cb2f9d5d2007b54e3d83b7e161",
+    "final_test_apk_sha256": "3ab08652500962969e045237b299a15a3b518cca54667f9df8ad87502cafaa5c",
+    "sugar_apk_sha256": "5dc383bbcf2107fd2caaa88bbb5b5fc62d820f9904d5cd7e7953208229e05e06",
+    "sugar_version_name": "0.2.0",
+    "sugar_version_code": 2,
+    "sugar_signer_sha256": "2ac1c58b6b0dfe1e1d6a0965ae7bc729c3f3bb7011b6c78fcf20cef5d1bf2dbd",
+    "matching_arm64_native_sha256": {
+      "lib/arm64-v8a/libsucrune_runner.so": "1da72f0f7de8650e767d78f6f64f31e1d6f7df8097b67e23a1731a74710fb2dc",
+      "lib/arm64-v8a/libsucrune_core.so": "059c711640a85bf71296af455aef21264d305deeb9a21de38d58f0a682ed83fe",
+      "lib/arm64-v8a/libsucrune_probe.so": "2725681739a868fb22ebbdea1451ec1fa6f746ccc07401e848bcdc0f69cab400"
+    }
+  },
+  "limits_of_evidence": [
+    "No 16 KiB-page device run",
+    "No claim of exhausting the full 8 MiB boundary",
+    "No change to default musl pthread stack capacity or V8 JS stack policy",
+    "No physical-memory or startup-speed benchmark",
+    "Sugar was built but not installed or restarted; its packaged DSH rc.3 was not device-started in this validation"
+  ],
+  "cleanup": {
+    "test_environments": "deleted by instrumentation finally block; persistent execution history retained",
+    "probe_packages": "kept installed with same signature; no uninstall or pm clear",
+    "sugar_install_and_data": "untouched"
+  }
+}

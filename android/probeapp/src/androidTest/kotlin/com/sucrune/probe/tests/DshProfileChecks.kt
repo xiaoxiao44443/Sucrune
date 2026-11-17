@@ -81,7 +81,7 @@ internal fun dshProfileCases(
             try {
                 val linux = JSONObject(assets.open("linux-rootfs/manifest.json").bufferedReader().use { it.readText() })
                 val files = linux.getJSONArray("files")
-                check(linux.getBoolean("includes_node") && files.length() == 28) { "Expected the original 28-file Node/glibc/locale rootfs" }
+                check(linux.getBoolean("includes_node") && files.length() == 29) { "Expected the original 29-file Node/glibc/locale rootfs" }
                 val bundle = JSONObject(assets.open("$assetRoot/bundle.json").bufferedReader().use { it.readText() })
                 check(bundle.getInt("schema_version") == 1 && bundle.getString("format") == "sucrune-file-bundle-v1" &&
                     bundle.getString("compression") == "gzip" && bundle.getString("asset") == "rootfs.bundle.gz")
@@ -127,7 +127,7 @@ internal fun dshProfileCases(
                 check(client.readFile(project, installerPath).contentEquals(installer))
                 receipt = bundle
                 prepared = true
-                "Prepared a fresh project with 28 verified Linux files, one ${bundle.getLong("bytes")}-byte verified SDK bundle and installer in ${SystemClock.elapsedRealtime() - started}ms; no DSH profile has run"
+                "Prepared a fresh project with ${files.length()} verified Linux files, one ${bundle.getLong("bytes")}-byte verified SDK bundle and installer in ${SystemClock.elapsedRealtime() - started}ms; no DSH profile has run"
             } catch (failure: Throwable) {
                 prepareFailure = failure.toString()
                 throw IllegalStateException("Profile preparation failed; downstream runtime claims are unavailable: $failure", failure)

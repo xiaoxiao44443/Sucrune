@@ -28,7 +28,7 @@ internal class LinuxChecks(private val instrumentation: Instrumentation,
     private var passed = 0
     private var failed = 0
     private var current = 0
-    private var total = 14
+    private var total = 15
     private var focused = false
     private var toolOnly = false
     private val processTitleOnly = arguments.getString("focus") == "process_title"
@@ -57,6 +57,13 @@ internal class LinuxChecks(private val instrumentation: Instrumentation,
             check(Build.SUPPORTED_ABIS.first() == "arm64-v8a")
             check(context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE == 0)
             client = RuntimeClient.get(context)
+            if (arguments.getString("focus") == "stack") {
+                total = 1
+                val project = client.createEnvironment("linux-stack-${UUID.randomUUID().toString().take(8)}")
+                    .getString("id").also { environments.add(it) }
+                stackCase(project)
+                return
+            }
             val manifest = JSONObject(instrumentation.context.assets.open("linux-rootfs/manifest.json").bufferedReader().use { it.readText() })
             val node = arguments.getString("node") == "true"
             val dsh = arguments.getString("dsh") == "true"
@@ -381,6 +388,7 @@ internal class LinuxChecks(private val instrumentation: Instrumentation,
                 check(native.getInt("signal_deliveries") == 6 && native.getInt("signal_returns") == 6) { record.toString() }
                 "Real Linux/musl handlers ran with deferred and nested delivery; rt_sigreturn restored edited GPR/FPSIMD and SA_RESETHAND state"
             }
+            stackCase(a)
             case("linux_thread_parallel_and_join") {
                 val fixture = JSONObject(instrumentation.context.assets.open("linux-fixtures/linux-thread-smoke.json").bufferedReader().use { it.readText() })
                 instrumentation.context.assets.open("linux-fixtures/linux-thread-smoke.elf").use {
@@ -776,6 +784,31 @@ internal class LinuxChecks(private val instrumentation: Instrumentation,
             check(SystemClock.elapsedRealtime() < deadline) { "Runner did not enter the guest loop: $live" }
             SystemClock.sleep(25)
         }
+    }
+    private fun stackCase(project: String) = case("linux_stack_main_pthread_fork_exec") {
+        val fixture = JSONObject(instrumentation.context.assets.open("linux-fixtures/linux-thread-smoke.json")
+            .bufferedReader().use { it.readText() })
+        instrumentation.context.assets.open("linux-fixtures/linux-thread-smoke.elf").use {
+            client.importFile(project, "/thread-smoke", it, fixture.getLong("bytes"), fixture.getString("sha256"), executable = true)
+        }
+        val record = completed(start(project, "/thread-smoke", listOf("stack")))
+        val expected = listOf(
+            "LINUX_STACK_OK stage=main limit=8388608 touched=3145728 nofile=1024 setters=denied",
+            "LINUX_STACK_PTHREAD_OK requested=4194304 touched=3145728",
+            "LINUX_STACK_OK stage=fork limit=8388608 touched=3145728 nofile=1024 setters=denied",
+            "LINUX_STACK_OK stage=fork-exec limit=8388608 touched=3145728 nofile=1024 setters=denied",
+            "LINUX_STACK_FORK_WAIT_OK",
+            "LINUX_STACK_OK stage=exec limit=8388608 touched=3145728 nofile=1024 setters=denied"
+        ).joinToString("\n", postfix = "\n")
+        check(record.getString("stdout") == expected && record.getString("stderr").isEmpty()) { record.toString() }
+        val native = record.getJSONObject("result").getJSONObject("native")
+        check(native.getInt("exec_count") == 1 && native.getInt("fd_limit") == 1024 &&
+            native.getString("cleanup_mode") == "joined" && native.getInt("threads_created") == 1 &&
+            native.getInt("threads_joined") == 1 && native.getInt("threads_live") == 0 &&
+            native.getInt("processes_created") == 1 && native.getInt("processes_waited") == 1 &&
+            native.getInt("processes_live") == 0 && native.getInt("processes_cleanup_reaped") == 0 &&
+            native.getInt("processes_killed") == 0) { record.toString() }
+        "Main, fork child and both exec paths touched 3 MiB with 8 MiB stack limits; denied limit changes preserved stack/FD limits, and an explicit 4 MiB pthread stack joined after touching 3 MiB"
     }
     private fun barriers(record: JSONObject) {
         val result = record.getJSONObject("result")

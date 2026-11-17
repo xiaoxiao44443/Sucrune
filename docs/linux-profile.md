@@ -92,6 +92,16 @@ Kotlin 隔离服务启动 APK 内的原生 PIE runner，避免 ART 与固定地�
 实际映射和权限；MAP_FIXED 只能替换客体已有区间。完整客体区间都受 syscall
 过滤，包括后续动态库和 JIT 代码。64 GiB 地址保留不是物理内存配额。
 
+每个客体镜像的主线程栈有 8 MiB 可用空间，另外保留上下各一页不可访问的保护页；
+argv、env 和 auxv 也位于这块栈内。Linux `getrlimit(RLIMIT_STACK)` 与
+`prlimit64` 查询均报告 8 MiB 的软、硬限额，fork 子进程继承此策略，exec
+重建同容量的新栈。修改限额的请求仍被拒绝，不会修改 Android 宿主的限额。
+`RLIMIT_NOFILE` 继续报告客体自己的 FD 容量。
+
+8 MiB 是可用虚拟地址范围，不等同于启动时实际占用 8 MiB 物理内存；页会按使用
+情况提交。客体 pthread 的栈仍由客体 libc 分配，应用可以通过
+`pthread_attr_setstacksize` 指定容量；提高主栈不会自动改变 musl 的默认子线程栈。
+
 默认 W^X。显式 `SUCRUNE_MEMORY_POLICY=linux-jit` 允许主客体区间的匿名 RWX
 映射，并在 native 结果中记录 `memory_policy`。文件快照和 ELF 段仍拒绝 W+X。
 Node `--jitless` 已在默认策略下验证；普通模式的 JIT 通过实际 TurboFan 编译

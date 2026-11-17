@@ -34,7 +34,7 @@ SERIAL 仅为占位符，不将真实序列号写入仓库。-r 的含义是重�
 ## Linux、Node 与 DSH 开发验证
 
 先按 [固定来源准备流程](node-dsh-target.md)生成测试资产并重建测试 APK。包含
-Node、DSH CLI 和 SDK 资产时，完整套件目前为 36 项：
+Node、DSH CLI 和 SDK 资产时，完整套件目前为 38 项：
 
 ```powershell
 adb -s SERIAL shell am instrument -w -r -e probe linux -e node true -e dsh true -e sdk true -e keep_foreground true -e expect_debuggable false com.sucrune.probe.test/com.sucrune.probe.tests.ProbeInstrumentation
@@ -44,6 +44,19 @@ adb -s SERIAL shell am instrument -w -r -e probe linux -e node true -e dsh true 
 退后台后整个执行链停滞、回前台后恢复；系统机制尚未确定。测试结束会删除本次
 创建的项目和导入临时文件，保留执行历史。SDK 检查包括依赖解包、EOF 启动与
 交互式 initialize/shutdown，不发送模型或工具请求。其他回归组也可传入此参数。
+
+## 主栈容量与限额专项
+
+```powershell
+adb -s SERIAL shell am instrument -w -r -e probe linux -e focus stack -e keep_foreground true -e expect_debuggable false com.sucrune.probe.test/com.sucrune.probe.tests.ProbeInstrumentation
+```
+
+此入口只导入大栈测试程序，无需 Node/DSH rootfs。主线程、fork 子进程和两条
+exec 路径均递归写入并回读 3 MiB；显式 4 MiB 的 pthread 栈也完成同样检查。
+同时核对 `getrlimit`/`prlimit64` 的 8 MiB STACK、1,024 FD 限额、无效参数与
+修改拒绝，以及线程、子进程和执行资源回收。完整 Linux 套件也包含此用例。
+这不表示已测满 8 MiB 边界，也不改变 musl 默认 pthread 栈。
+实际设备与构建范围见[栈修复验证记录](validation/android15-stack-limits.json)。
 
 ## FD 与文件标准流：十二组集成测试
 

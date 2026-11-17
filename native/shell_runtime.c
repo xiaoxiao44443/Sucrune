@@ -6,6 +6,7 @@
 #include "guest_memory.h"
 #include "guest_fds.h"
 #include "guest_abi.h"
+#include "guest_limits.h"
 #include "program_catalog.h"
 #include "linux_elf.h"
 #include "linux_runner.h"
@@ -74,7 +75,6 @@
 #define SYS_SECCOMP 1
 #endif
 #define SHELL_TAG 0x5352U
-#define STACK_SIZE (1024U * 1024U)
 #define ALT_SIZE (128U * 1024U)
 #define SCRIPT_LIMIT (64U * 1024U)
 #define EXEC_LIMIT 32U
@@ -1944,14 +1944,21 @@ retry_stream_data:
             int saved = errno; (void)pthread_mutex_lock(&s->state_lock);
             return result < 0 ? -saved : result;
         }
-        case 261: { /* Query limits only; never modify host-process limits. */
-            if (!s->linux_mode || args[0] != 0U || args[2] != 0U) return -EPERM;
-            if (args[3] == 0U) return 0;
-            if (!guest_memory(s, (uintptr_t)args[3], sizeof(struct rlimit), true)) return -EFAULT;
+        case 163: case 261: { /* getrlimit / prlimit64: query guest limits only. */
+            const bool legacy = operation == 163U;
+            if (!s->linux_mode || (!legacy && (args[0] != 0U || args[2] != 0U))) return -EPERM;
+            const uint32_t resource = (uint32_t)args[legacy ? 0 : 1];
+            const uintptr_t limit_output = (uintptr_t)args[legacy ? 1 : 3];
+            if (limit_output == 0U) return legacy ? -EFAULT : 0;
+            if (!guest_memory(s, limit_output, sizeof(struct rlimit), true)) return -EFAULT;
             struct rlimit limit;
-            if (syscall(SYS_prlimit64, 0, (int)args[1], NULL, &limit) != 0) return -errno;
-            if (args[1] == RLIMIT_NOFILE) limit.rlim_cur = limit.rlim_max = s->descriptors.limit;
-            copy_bytes((void *)(uintptr_t)args[3], (unsigned char *)&limit, sizeof(limit)); return 0;
+            if (resource == RLIMIT_STACK) {
+                /* The main stack is fixed; guard pages are not usable stack space. */
+                limit.rlim_cur = limit.rlim_max = s->stack_high - s->stack_low;
+            } else if (resource == RLIMIT_NOFILE) {
+                limit.rlim_cur = limit.rlim_max = s->descriptors.limit;
+            } else if (syscall(SYS_prlimit64, 0, (int)resource, NULL, &limit) != 0) return -errno;
+            copy_bytes((void *)limit_output, (unsigned char *)&limit, sizeof(limit)); return 0;
         }
         case 65: case 66: { /* Linux iovec is two 64-bit words on AArch64. */
             if(proc_descriptor(s,args[0])!=0) return operation==66?-EBADF:-EOPNOTSUPP;
@@ -2987,13 +2994,13 @@ static uintptr_t push_string(uintptr_t *cursor, const char *value) {
 static int prepare_stack(struct shell_state *s, size_t argc, const char *const *argv,
         size_t envc, const char *const *envp, const char *execfn) {
     if (s->linux_mode) {
-        s->stack_size = STACK_SIZE + 2U * (size_t)s->page;
+        s->stack_size = SUCRUNE_GUEST_STACK_SIZE + 2U * (size_t)s->page;
         int64_t mapped = sucrune_space_map(&s->space, 0U, s->stack_size, 0U, PROT_NONE, MAP_PRIVATE | MAP_ANONYMOUS);
         if (mapped < 0) { errno = (int)-mapped; return -1; }
-        s->stack = (void *)(uintptr_t)mapped; s->stack_low = (uintptr_t)mapped + (size_t)s->page; s->stack_high = s->stack_low + STACK_SIZE;
-        int error = sucrune_space_protect(&s->space, s->stack_low, STACK_SIZE, PROT_READ | PROT_WRITE);
+        s->stack = (void *)(uintptr_t)mapped; s->stack_low = (uintptr_t)mapped + (size_t)s->page; s->stack_high = s->stack_low + SUCRUNE_GUEST_STACK_SIZE;
+        int error = sucrune_space_protect(&s->space, s->stack_low, SUCRUNE_GUEST_STACK_SIZE, PROT_READ | PROT_WRITE);
         if (error != 0) { errno = -error; return -1; }
-    } else if (guarded(STACK_SIZE, s->page, &s->stack, &s->stack_size, &s->stack_low, &s->stack_high) != 0) return -1;
+    } else if (guarded(SUCRUNE_GUEST_STACK_SIZE, s->page, &s->stack, &s->stack_size, &s->stack_low, &s->stack_high) != 0) return -1;
     uintptr_t cursor = s->stack_high;
     uintptr_t executable_name = push_string(&cursor, execfn);
     cursor = (cursor - 16U) & ~(uintptr_t)15U;
