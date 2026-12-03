@@ -1,4 +1,5 @@
 #include "workspace_broker.h"
+#include "pathwalk_fast.h"
 #include "guest_directory.h"
 #include "trusted_exec_image.h"
 #include "guest_landlock.h"
@@ -265,6 +266,11 @@ static int walk_mount(struct broker *,const char *,const char *,bool,bool,char *
 static int same_mounted_directory(struct broker *,int,const char *);
 static int descriptor_name(int, char *);
 static int walk_posix(struct broker *,int,bool,const char *,bool,bool,char *,bool *);
+/* This output belongs only to the current stat request. It never survives a
+ * lookup or replaces managed-inode/provider translation in the caller. */
+struct leaf_stat_snapshot { bool valid; struct stat value; };
+static int walk_posix_with_stat(struct broker *,int,bool,const char *,bool,bool,
+                                char *,bool *,struct leaf_stat_snapshot *);
 static bool under_root(const char *path,const char *root) {
     size_t n=strlen(root);
     return !strncmp(path,root,n) && (!path[n] || path[n]=='/');
@@ -276,10 +282,15 @@ static bool bound_slot(struct broker *b,int64_t slot) {
 static struct sucrune_workspace_links *walk_links(struct broker *b) {
     return b->walk_bind ? &b->bind_links : &b->links;
 }
-static int walk_parent(struct broker *b, int64_t dir, const char *path, bool follow,
-                       bool mutation, char *leaf, bool *trailing) {
+static int walk_parent_with_stat(struct broker *b, int64_t dir, const char *path, bool follow,
+                                 bool mutation, char *leaf, bool *trailing,
+                                 struct leaf_stat_snapshot *snapshot) {
+    if (snapshot) snapshot->valid=false;
     if (!*path) return -ENOENT;
     b->walk_bind=false;
+    const char *tail=NULL;
+    int fast=sucrune_fast_parent(b->root,path,b->family->mount.stat!=NULL || b->family->bind_target!=NULL,&tail);
+    if(fast>=0)return walk_posix_with_stat(b,fast,false,tail,follow,mutation,leaf,trailing,snapshot);
     if (b->family->mount.stat && path[0]!='/') {
         struct mount_file *file=mounted_file(b,dir);
         if (file && !S_ISDIR(file->attributes.st_mode)) return -ENOTDIR;
@@ -291,12 +302,21 @@ static int walk_parent(struct broker *b, int64_t dir, const char *path, bool fol
         }
     }
     bool bound=path[0]!='/' && bound_slot(b,dir);
-    return walk_posix(b,directory_base(b,dir,path),bound,path,follow,mutation,leaf,trailing);
+    return walk_posix_with_stat(b,directory_base(b,dir,path),bound,path,follow,mutation,leaf,trailing,snapshot);
+}
+static int walk_parent(struct broker *b,int64_t dir,const char *path,bool follow,
+                       bool mutation,char *leaf,bool *trailing) {
+    return walk_parent_with_stat(b,dir,path,follow,mutation,leaf,trailing,NULL);
 }
 /* Takes ownership of the starting directory. The source subtree and the
  * destination parent are pinned by the manager for the life of the family. */
 static int walk_posix(struct broker *b,int parent,bool bound,const char *path,bool follow,
                       bool mutation,char *leaf,bool *trailing) {
+    return walk_posix_with_stat(b,parent,bound,path,follow,mutation,leaf,trailing,NULL);
+}
+static int walk_posix_with_stat(struct broker *b,int parent,bool bound,const char *path,bool follow,
+                                bool mutation,char *leaf,bool *trailing,
+                                struct leaf_stat_snapshot *snapshot) {
     if (parent<0) return parent;
     b->walk_bind=bound;
     if (bound) {
@@ -387,6 +407,10 @@ static int walk_posix(struct broker *b,int parent,bool bound,const char *path,bo
             }
             if (!S_ISLNK(leaf_stat.st_mode)) {
                 if (*trailing && !S_ISDIR(leaf_stat.st_mode)) { error = ENOTDIR; break; }
+                if (snapshot && (S_ISREG(leaf_stat.st_mode) || S_ISDIR(leaf_stat.st_mode))) {
+                    snapshot->value=leaf_stat;
+                    snapshot->valid=true;
+                }
                 return parent;
             }
         }
@@ -1017,8 +1041,11 @@ static int64_t path_operation(struct broker *b, const struct sucrune_request *r,
     bool mutation = r->operation == 34U || r->operation == 35U || r->operation == 38U;
     char leaf[256];
     bool must_be_directory;
-    int parent = walk_parent(b, r->operation == 49U ? AT_FDCWD : r->args[0], input, follow,
-                             mutation, leaf, &must_be_directory);
+    struct leaf_stat_snapshot snapshot={0};
+    struct leaf_stat_snapshot *capture=NULL;
+    if (r->operation==79U && r->args[1]==0) capture=&snapshot;
+    int parent = walk_parent_with_stat(b, r->operation == 49U ? AT_FDCWD : r->args[0], input, follow,
+                                       mutation, leaf, &must_be_directory, capture);
     if (parent==-EBUSY && r->operation==34U) return -EEXIST;
     if (parent < 0) return parent;
     if (r->operation == 34U) {
@@ -1129,7 +1156,10 @@ static int64_t path_operation(struct broker *b, const struct sucrune_request *r,
         if (r->args[1] != 0 && r->args[1] != AT_SYMLINK_NOFOLLOW) result = -EINVAL;
         else {
             struct stat st;
-            if (fstatat(parent, leaf, &st, AT_SYMLINK_NOFOLLOW) != 0) result = -errno;
+            int stat_error=0;
+            if (snapshot.valid) st=snapshot.value;
+            else if (fstatat(parent, leaf, &st, AT_SYMLINK_NOFOLLOW) != 0) stat_error=errno;
+            if (stat_error) result=-stat_error;
             else {
                 result=0;
                 if(S_ISLNK(st.st_mode)) {
@@ -1908,15 +1938,24 @@ failed:
 }
 static void *serve(void *argument) {
     struct broker *b = argument;
+    sucrune_broker_server_start(b->socket);
     struct sucrune_request request;
     struct sucrune_response response;
     for (;;) {
-        if (sucrune_network_wait_control(&b->network, b->socket) != 0) break;
+        if(b->network.echo_count) {
+            int available=sucrune_broker_external_wait_begin(b->socket);
+            int wait_error=available<0?available:sucrune_network_wait_control_ready(&b->network,b->socket,available);
+            sucrune_broker_external_wait_end(b->socket);
+            if(wait_error)break;
+        }
         if (sucrune_broker_receive_request(b->socket, &request, -1) != 0) break;
         int send_fd = -1;
-        if(request.operation==SUCRUNE_BROKER_FORK_SESSION) {
+        if(sucrune_broker_server_control(b->socket,&request,&response,&send_fd)) { /* handled */ }
+        else if(request.operation==SUCRUNE_BROKER_FORK_SESSION) {
             response=(struct sucrune_response){.magic=SUCRUNE_BROKER_MAGIC};
+            sucrune_broker_scheduler_fork(b->socket,0);
             int session=fork_session(b,&request,&response);
+            sucrune_broker_scheduler_fork(b->socket,1);
             response.result=session<0 ? session : 0;
             if(session>=0) send_fd=session;
         } else if (request.operation == SUCRUNE_BROKER_MAP_FILE) {
@@ -1953,6 +1992,7 @@ static void *serve(void *argument) {
             request.operation==SUCRUNE_NET_ECHO_SOCKET) && send_fd>=0) (void)close(send_fd);
         if(sent!=0) break;
     }
+    sucrune_broker_server_stop(b->socket);
     destroy_server(b);
     return NULL;
 }

@@ -267,6 +267,7 @@ static RAW_FN void trace_nested_socket(void) {
 static RAW_FN long transact_right(int *received) {
     struct sucrune_request *r=&active.request;
     struct sucrune_response *response=&active.reply;
+    const int optional_read=received!=NULL && r->operation==SUCRUNE_BROKER_OPEN_EXEC && r->args[3]==1;
     int socket=active.launch->broker;
     size_t bytes=offsetof(struct sucrune_request,data)+r->size;
     long sent;
@@ -295,10 +296,17 @@ static RAW_FN long transact_right(int *received) {
             if(payload!=sizeof(int) || message.msg_controllen>CMSG_SPACE(payload)) bad=1;
         }
     }
-    if(bad || got<(long)offsetof(struct sucrune_response,data) || (message.msg_flags&(MSG_TRUNC|MSG_CTRUNC))!=0 ||
+    /* Android may discard an optional read capability while delivering its
+     * broker handle. Never accept partial ancillary data or a dropped right
+     * on an error reply; all other transactions still require their right. */
+    const int dropped=optional_read && message.msg_controllen==0 && (message.msg_flags&MSG_CTRUNC)!=0;
+    if(bad || got<(long)offsetof(struct sucrune_response,data) || (message.msg_flags&MSG_TRUNC)!=0 ||
+        ((message.msg_flags&MSG_CTRUNC)!=0 && !dropped) ||
         response->magic!=SUCRUNE_BROKER_MAGIC || response->size>SUCRUNE_IO_LIMIT ||
         got!=(long)(offsetof(struct sucrune_response,data)+response->size) ||
-        (received!=NULL && count!=(response->result>=0 ? 1U : 0U))) {
+        (optional_read && (response->size!=0U || (dropped && response->result<0))) ||
+        (received!=NULL && (response->result<0 ? count!=0U :
+            optional_read ? count>1U : count!=1U))) {
         for(size_t i=0;i<count;i++) (void)R1(SYS_close,rights[i]);
         (void)R2(SYS_shutdown,socket,SHUT_RDWR);return -EPROTO;
     }
@@ -785,18 +793,77 @@ static RAW_FN long request_exec(const uint64_t *args) {
 /* The supervisor retains the post-fork Bionic TLS and uses only raw syscalls
  * plus the read-only ELF validator (memcpy/memchr/memcmp/memset). It creates
  * no pthreads and uses no allocator or copied mutex before exec. */
+struct snapshot_reads {int received,direct_calls,direct_bytes,broker_calls,broker_bytes;};
+static RAW_FN void trace_snapshot_reads(const struct snapshot_reads *reads,long result) {
+    if(!active.launch->snapshot.trace_faults) return;
+    static const char *const labels[]={"[sucrune-fork] exec-snapshot read_fd="," direct_calls="," direct_bytes=",
+        " broker_calls="," broker_bytes="," error="};
+    int values[]={reads->received,reads->direct_calls,reads->direct_bytes,reads->broker_calls,
+        reads->broker_bytes,result<0 ? (int)-result : 0};
+    char text[6][16];struct iovec line[13];size_t count=0;
+    for(size_t i=0;i<6U;i++) {
+        size_t length=0;while(labels[i][length]) length++;
+        char *number=decimal(text[i],values[i]);
+        line[count++]=(struct iovec){(void *)labels[i],length};
+        line[count++]=(struct iovec){number,(size_t)(text[i]+15-number)};
+    }
+    line[count++]=(struct iovec){"\n",1U};
+    (void)R3(SYS_writev,STDERR_FILENO,line,count);
+}
+static RAW_FN long snapshot_read_capability(int *fd) {
+    if(*fd<0) return 0;
+    struct stat st;
+    long status=R3(SYS_fcntl,*fd,F_GETFL,0);
+    long flags=status<0 ? status : R3(SYS_fcntl,*fd,F_GETFD,0);
+    long result=flags<0 ? flags : R2(SYS_fstat,*fd,&st);
+    if(result==-EACCES || result==-EPERM) {
+        (void)R1(SYS_close,*fd);*fd=-1;return 0;
+    }
+    if(result<0) return result;
+    return S_ISREG(st.st_mode) && (flags&FD_CLOEXEC)!=0 &&
+        (status&(O_ACCMODE|O_PATH))==O_RDONLY ? 0 : -EPROTO;
+}
+static RAW_FN long snapshot_read(long handle,int *fd,void *bytes,size_t count,int64_t offset,
+                                 struct snapshot_reads *reads) {
+    if(*fd>=0) {
+        long result;
+        do {result=raw(SYS_pread64,*fd,(long)bytes,(long)count,(long)offset,0,0);} while(result==-EINTR);
+        if(result>=0) {reads->direct_calls++;reads->direct_bytes+=(int)result;return result;}
+        if(result!=-EACCES && result!=-EPERM && result!=-EOPNOTSUPP && result!=-ENOSYS) return result;
+        /* A denied read has made no progress. Keep the broker's pinned OFD
+         * and retry the same offset instead of resolving the path again. */
+        (void)R1(SYS_close,*fd);*fd=-1;
+    }
+    if(count>SUCRUNE_IO_LIMIT) count=SUCRUNE_IO_LIMIT;
+    begin_request(SUCRUNE_BROKER_PREAD64);
+    active.request.args[0]=handle;active.request.args[1]=(int64_t)count;active.request.args[2]=offset;
+    long result=transact();
+    reads->broker_calls++;
+    if(result>=0) {
+        if((uint64_t)result>count || active.reply.size!=(uint32_t)result) return -EPROTO;
+        reads->broker_bytes+=(int)result;
+        bytes_copy(bytes,active.reply.data,(size_t)result);
+    }
+    return result;
+}
 static RAW_FN long snapshot_image(const char *path,int *output,struct sucrune_linux_plan *plan,
                                   struct sucrune_script_line *script) {
+    struct snapshot_reads reads={0};
     begin_request(SUCRUNE_BROKER_OPEN_EXEC);
     size_t n=0;
     while(n<SUCRUNE_PATH_LIMIT && path[n]) n++;
     if(n==SUCRUNE_PATH_LIMIT) return -ENAMETOOLONG;
     active.request.size=(uint32_t)(n+1U);
     bytes_copy(active.request.data,path,n+1U);
-    active.request.args[0]=AT_FDCWD;active.request.args[1]=O_RDONLY;
-    long handle=transact();
+    active.request.args[0]=AT_FDCWD;active.request.args[1]=O_RDONLY;active.request.args[3]=1;
+    int read_fd=-1;
+    long handle=transact_right(&read_fd);
     if(handle<0) return handle;
-    if(handle<SUCRUNE_BROKER_HANDLE_BASE || handle>=SUCRUNE_BROKER_HANDLE_BASE+active.launch->fd_limit) return -EPROTO;
+    reads.received=read_fd>=0;
+    if(handle<SUCRUNE_BROKER_HANDLE_BASE || handle>=SUCRUNE_BROKER_HANDLE_BASE+active.launch->fd_limit) {
+        if(read_fd>=0) (void)R1(SYS_close,read_fd);
+        return -EPROTO;
+    }
     int store=-1;
     long result;
     begin_request(80);active.request.args[0]=handle;result=transact();if(result<0) goto done;
@@ -808,19 +875,17 @@ static RAW_FN long snapshot_image(const char *path,int *output,struct sucrune_li
      * execs the installed runner. Check the mode on the pinned file. */
     if(!sucrune_project_executable(&st,&active.launch->snapshot.owner)) {result=-EACCES;goto done;}
     if(st.size<1) {result=-ENOEXEC;goto done;}
+    result=snapshot_read_capability(&read_fd);if(result<0) goto done;
     if(script!=NULL) {
         unsigned char header[SUCRUNE_SHEBANG_HEADER];
         size_t size = (uint64_t)st.size < sizeof(header) ? (size_t)st.size : sizeof(header);
         size_t used = 0;
         while(used<size) {
-            begin_request(SUCRUNE_BROKER_PREAD64);
-            active.request.args[0]=handle;active.request.args[1]=(int64_t)(size-used);active.request.args[2]=(int64_t)used;
-            result=transact();
-            if(result<=0 || (uint64_t)result>size-used || active.reply.size!=(uint32_t)result) {
+            result=snapshot_read(handle,&read_fd,header+used,size-used,(int64_t)used,&reads);
+            if(result<=0 || (uint64_t)result>size-used) {
                 if(result>=0) result=-ENOEXEC;
                 goto done;
             }
-            bytes_copy(header+used,active.reply.data,(size_t)result);
             used+=(size_t)result;
         }
         result=sucrune_script_parse(header,size,script);
@@ -830,15 +895,20 @@ static RAW_FN long snapshot_image(const char *path,int *output,struct sucrune_li
     result=R2(SYS_memfd_create,"sucrune-elf",MFD_CLOEXEC|MFD_ALLOW_SEALING);
     if(result<0) goto done;
     store=(int)result;
+    /* Bounded scratch lives on this supervisor's private arena stack, also
+     * during shared-VM vfork. No allocator or new shared mapping is needed. */
+    unsigned char buffer[64U*1024U];
     for(int64_t at=0;at<st.size;) {
         int64_t count=st.size-at;
-        if(count>SUCRUNE_IO_LIMIT) count=SUCRUNE_IO_LIMIT;
-        begin_request(SUCRUNE_BROKER_PREAD64);
-        active.request.args[0]=handle;active.request.args[1]=count;active.request.args[2]=at;
-        result=transact();
-        if(result<=0 || result>count || active.reply.size!=(uint32_t)result) {if(result>=0) result=-ENOEXEC;goto done;}
-        long written=R3(SYS_write,store,active.reply.data,result);
-        if(written!=result) {result=written<0 ? written : -EIO;goto done;}
+        if(count>(int64_t)sizeof(buffer)) count=(int64_t)sizeof(buffer);
+        result=snapshot_read(handle,&read_fd,buffer,(size_t)count,at,&reads);
+        if(result<=0 || result>count) {if(result>=0) result=-ENOEXEC;goto done;}
+        for(long copied=0;copied<result;) {
+            long written=R3(SYS_write,store,buffer+copied,result-copied);
+            if(written==-EINTR) continue;
+            if(written<=0) {result=written<0 ? written : -EIO;goto done;}
+            copied+=written;
+        }
         at+=result;
     }
     result=R3(SYS_fcntl,store,F_ADD_SEALS,F_SEAL_WRITE|F_SEAL_GROW|F_SEAL_SHRINK|F_SEAL_SEAL);
@@ -875,10 +945,12 @@ static RAW_FN long snapshot_image(const char *path,int *output,struct sucrune_li
     } else (void)R2(SYS_munmap,view,st.size);
     result=valid ? R3(SYS_lseek,store,0,SEEK_SET) : -ENOEXEC;
 done:
+    if(read_fd>=0) (void)R1(SYS_close,read_fd);
     begin_request(SUCRUNE_BROKER_PRIVATE_CLOSE);active.request.args[0]=handle;
     long closed=transact();if(result>=0 && closed!=0) result=closed;
     if(result==0) *output=store;
     else if(store>=0) (void)R1(SYS_close,store);
+    trace_snapshot_reads(&reads,result);
     return result;
 }
 static RAW_FN long snapshot_exec_program(struct sucrune_guest_exec *image, struct sucrune_linux_plan *plan) {

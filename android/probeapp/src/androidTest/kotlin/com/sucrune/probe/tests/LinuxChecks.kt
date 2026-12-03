@@ -31,6 +31,7 @@ internal class LinuxChecks(private val instrumentation: Instrumentation,
     private var total = 15
     private var focused = false
     private var toolOnly = false
+    private val runtimePerformanceOnly = arguments.getString("focus") == "runtime_perf"
     private val processTitleOnly = arguments.getString("focus") == "process_title"
     private var transientCredential: CharArray? = null
     private val realAgentSuite get() = arguments.getString("real_agent") == "true"
@@ -66,6 +67,10 @@ internal class LinuxChecks(private val instrumentation: Instrumentation,
             }
             val manifest = JSONObject(instrumentation.context.assets.open("linux-rootfs/manifest.json").bufferedReader().use { it.readText() })
             val node = arguments.getString("node") == "true"
+            val runtimeIntegration = arguments.getString("runtime_integration") == "true"
+            require(!runtimeIntegration || (node && arguments.getString("focus") == null)) {
+                "runtime_integration requires node=true and the default focus"
+            }
             val dsh = arguments.getString("dsh") == "true"
             val sdk = arguments.getString("sdk") == "true"
             val network = arguments.getString("network") == "true"
@@ -73,6 +78,10 @@ internal class LinuxChecks(private val instrumentation: Instrumentation,
             val secrets = arguments.getString("secrets") == "true"
             val dns = arguments.getString("dns") == "true"
             val processes = arguments.getString("linux_processes") == "true"
+            val expectExecDirectRead = arguments.getString("expect_exec_direct_read") == "true"
+            require(!expectExecDirectRead || (node && processes && arguments.getString("focus") in setOf(null, "shell"))) {
+                "expect_exec_direct_read requires node=true, linux_processes=true and the default or shell focus"
+            }
             val bash = arguments.getString("bash") == "true"
             val ptyLevel = arguments.getString("node_pty")?.toInt() ?: 0
             val realAgent = arguments.getString("real_agent") == "true"
@@ -83,6 +92,10 @@ internal class LinuxChecks(private val instrumentation: Instrumentation,
             require(!toolOnly || (dshTool && sdk && node && !realAgent))
             require(ptyLevel in 0..3 && (ptyLevel == 0 || (bash && node)))
             require(!realAgent || (!focused && sdk && dns && secrets && nativeRequirements && processes && ptyLevel == 3))
+            require(!runtimePerformanceOnly || (node && !runtimeIntegration && !dsh && !sdk && !network &&
+                !nativeRequirements && !secrets && !dns && !processes && !bash && ptyLevel == 0 && !realAgent && !dshTool)) {
+                "runtime_perf requires node=true and no other optional suites"
+            }
             var installedProject: String? = null
             check(!dsh || node) { "DSH checks require -e node true" }
             check(!sdk || node) { "SDK profile checks require -e node true" }
@@ -114,7 +127,10 @@ internal class LinuxChecks(private val instrumentation: Instrumentation,
             val spawnCases = if (processes && node) nodeProcessCases { js ->
                 completed(start(a, "/usr/bin/node", listOf("-e", js), timeoutMs = 30_000, jit = true))
             } else emptyList()
-            total += stopCases.size + spawnCases.size
+            val snapshotCases = if (processes && node) listOf(nodeExecSnapshotCase(expectExecDirectRead) { source, policy ->
+                completed(start(a, "/usr/bin/node", listOf("-e", source), timeoutMs = 60_000, jit = true, extraEnv = policy))
+            }) else emptyList()
+            total += stopCases.size + spawnCases.size + snapshotCases.size
             val procCases = if (processes && node) nodeProcWorkflowCases { argv ->
                 completed(start(a, "/usr/bin/node", argv, timeoutMs = 35_000, jit = true))
             } else emptyList()
@@ -131,6 +147,11 @@ internal class LinuxChecks(private val instrumentation: Instrumentation,
                 else emptyList()
             total += outputCases.size
             if (toolOnly) total = 3
+            val integrationCases = if (runtimeIntegration) runtimeIntegrationCases(instrumentation.context.assets) { argv ->
+                completed(start(a, "/usr/bin/node", argv, timeoutMs = 120_000, jit = true,
+                    extraEnv = listOf("SUCRUNE_NETWORK_POLICY=loopback")), waitMs = 125_000)
+            } else emptyList()
+            total += integrationCases.size + if (runtimeIntegration) 1 else 0
             val distro = arguments.getString("focus") == "distro"
             val toolbox = arguments.getString("focus") == "toolbox" || distro
             val compiler = arguments.getString("focus") == "compiler"
@@ -240,6 +261,7 @@ internal class LinuxChecks(private val instrumentation: Instrumentation,
                 require(node) { "Process title checks require -e node true" }
                 total = 2
             }
+            if (runtimePerformanceOnly) total = 6 // import, diagnostic, one warm-up and three timed executions
             case("linux_import_upstream") {
                 val files = manifest.getJSONArray("files")
                 for (index in 0 until files.length()) {
@@ -253,6 +275,10 @@ internal class LinuxChecks(private val instrumentation: Instrumentation,
                     }
                 }
                 "Imported ${files.length()} original ELF/library/license files with streamed size/SHA checks"
+            }
+            if (runtimePerformanceOnly) {
+                if (failed == 0) runtimePerformanceBlock(a)
+                return
             }
             if (toolbox || compiler) {
                 case("linux_toolbox_import") {
@@ -422,6 +448,7 @@ internal class LinuxChecks(private val instrumentation: Instrumentation,
             processSteps.forEach { (name, body) -> case(name, body) }
             stopCases.forEach { (name, body) -> case(name, body) }
             spawnCases.forEach { (name, body) -> case(name, body) }
+            snapshotCases.forEach { (name, body) -> case(name, body) }
             if (bash) case("linux_gnu_bash_builtins") {
                 importLinuxBashFixture(instrumentation.context.assets, client, a)
                 val script = """printf '%s\n' "${'$'}BASH_VERSION"; printf '%s\n' 'sucrune bash artifact' > /bash-output; IFS= read -r data < /bash-output && printf '%s\n' "${'$'}data" """
@@ -484,6 +511,20 @@ internal class LinuxChecks(private val instrumentation: Instrumentation,
                 nodeWorkflowCases(client, a) { argv ->
                     completed(start(a, "/usr/bin/node", argv, jit = true))
                 }.forEach { (name, body) -> case(name, body) }
+                integrationCases.forEach { (name, body) -> case(name, body) }
+                if (runtimeIntegration) case("linux_runtime_channel_activation") {
+                    val record = completed(start(a, "/usr/bin/hello", extraEnv = listOf("SUCRUNE_TRACE_SYSCALLS=1")))
+                    check(record.getString("stdout") == "Hello, world!\n") { record.toString() }
+                    val lines = record.getString("stderr").lineSequence().filter { it.startsWith("[broker-channel]") }.toList()
+                    val expected = arguments.getString("runtime_channel") ?: "active"
+                    require(expected in setOf("active", "fallback", "disabled"))
+                    when (expected) {
+                        "active" -> check(lines.any { "event=active active=1" in it } && lines.any { "event=shared-response active=1" in it }) { "Shared channel was not exercised: $lines" }
+                        "fallback" -> check(lines.any { "event=fallback active=0" in it } && lines.none { "event=shared-response" in it }) { "Unexpected fallback evidence: $lines" }
+                        "disabled" -> check(lines.isEmpty()) { "Unexpected enabled channel: $lines" }
+                    }
+                    "isolated_uid=${record.getJSONObject("result").getJSONObject("worker").getInt("uid")}; expected=$expected; ${lines.joinToString("; ")}"
+                }
                 nodeInputWorkflowCases(client, a,
                     start = { argv, timeout ->
                         startInteractive(a, argv, timeout)
@@ -646,7 +687,7 @@ internal class LinuxChecks(private val instrumentation: Instrumentation,
                 environments.forEach { id -> try { client.deleteEnvironment(id) } catch (failure: Throwable) {
                     failed++; summary.append(if (realAgentSuite) "Environment cleanup failed\n" else "Cleanup environment: $failure\n")
                 } }
-                if (arguments.getString("focus") in setOf("toolbox", "compiler", "distro") || arguments.getString("toolbox") == "true") {
+                if (arguments.getString("focus") in setOf("toolbox", "compiler", "distro", "runtime_perf") || arguments.getString("toolbox") == "true") {
                     try {
                         val remaining = client.listEnvironments()
                         check((0 until remaining.length()).none { remaining.getJSONObject(it).getString("id") in environments })
@@ -661,6 +702,65 @@ internal class LinuxChecks(private val instrumentation: Instrumentation,
                 removedToolProjects?.let { putInt("verified_removed_projects", it) }
                 putString("probe", "linux"); putString("stream", "\n$summary\nPassed: $passed; failed: $failed\n")
             })
+        }
+    }
+    private fun runtimePerformanceBlock(project: String) {
+        val affinity = arguments.getString("perf_affinity") ?: "off"
+        val block = arguments.getString("perf_block") ?: "unlabelled"
+        require(affinity in setOf("off", "on") && block.matches(Regex("[A-Za-z0-9_-]{1,40}")))
+        val assets = instrumentation.context.assets
+        val bytes = assets.open("runtime-integration/sessions.cjs").use { it.readBytes() }
+        val fixtureHash = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it.toInt() and 255) }
+        case("linux_runtime_perf_diagnostic") {
+            val before = runtimeManagerTaskSnapshot(instrumentation)
+            val js = "require('node:fs').statSync('/usr/bin/node');console.log('MASK_READY');setTimeout(()=>console.log('MASK_DONE'),1500)"
+            val id = start(project, "/usr/bin/node", listOf("-e", js), timeoutMs = 15_000, jit = true,
+                extraEnv = listOf("SUCRUNE_TRACE_SYSCALLS=1"))
+            val deadline = SystemClock.elapsedRealtime() + 10_000
+            while (!client.getExecution(id).getString("stdout").startsWith("MASK_READY\n")) {
+                check(SystemClock.elapsedRealtime() < deadline && client.getExecution(id).getString("state") == "running") { "Mask diagnostic did not become ready" }
+                SystemClock.sleep(25)
+            }
+            val during = List(3) { index ->
+                if (index != 0) SystemClock.sleep(50)
+                runtimeManagerTaskSnapshot(instrumentation)
+            }
+            val record = completed(id)
+            check(record.getString("stdout") == "MASK_READY\nMASK_DONE\n" && !record.optBoolean("truncated")) { record.toString() }
+            val lines = record.getString("stderr").lineSequence().filter { it.startsWith("[broker-channel]") }.toList()
+            check(lines.any { "event=active active=1" in it } && lines.any { "event=shared-response active=1" in it }) { "Shared channel was not exercised: $lines" }
+            val masks = runtimePerformanceMaskEvidence(before, during, runtimeManagerTaskSnapshot(instrumentation), affinity)
+            JSONObject().put("type", "runtime_perf_diagnostic").put("block", block).put("affinity", affinity)
+                .put("shared_evidence", org.json.JSONArray(lines)).put("masks", masks).toString()
+        }
+        if (failed != 0) return
+        for (index in 0..3) {
+            val warmup = index == 0
+            case("linux_runtime_perf_${if (warmup) "warmup" else "timed_$index"}") {
+                var observedMs = -1L
+                val record = runtimePerformanceSession(assets) { argv ->
+                    val started = SystemClock.elapsedRealtime()
+                    completed(start(project, "/usr/bin/node", argv, timeoutMs = 120_000, jit = true,
+                        extraEnv = listOf("SUCRUNE_NETWORK_POLICY=loopback")), waitMs = 125_000)
+                        .also { observedMs = SystemClock.elapsedRealtime() - started }
+                }
+                val result = record.getJSONObject("result")
+                val native = result.getJSONObject("native")
+                val begin = native.getLong("native_started_at_elapsed_ms")
+                val end = native.getLong("native_finished_at_elapsed_ms")
+                check(end >= begin && observedMs >= end - begin)
+                JSONObject().put("type", "runtime_perf").put("block", block).put("affinity", affinity)
+                    .put("warmup", warmup).put("index", index).put("fixture_sha256", fixtureHash)
+                    .put("native_begin_ms", begin).put("native_end_ms", end).put("native_ms", end - begin)
+                    .put("completed_ms", observedMs).put("pid", native.getInt("pid"))
+                    .put("uid", native.getInt("uid")).put("execution_id", record.getString("execution_id"))
+                    .put("output_drained", result.getBoolean("output_drained"))
+                    .put("broker_cleanup_confirmed", result.getBoolean("broker_cleanup_confirmed"))
+                    .put("stdin_feeder_completed", result.getBoolean("stdin_feeder_completed"))
+                    .put("binder_death_confirmed", result.getBoolean("binder_death_confirmed"))
+                    .put("fixture_receipt", JSONObject(record.getString("stdout").trim())).toString()
+            }
+            if (failed != 0) return
         }
     }
     private fun toolboxExecutor(project: String): ToolboxExec = { path, args, cwd, extra, timeout ->

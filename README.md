@@ -119,7 +119,7 @@ Windows 开发 CLI 可操作管理协议：
 
 Agent 保持在运行时之外。现有入口是同一 Android 应用内的 Kotlin API，尚未提供跨应用 IPC SDK、通用包管理器或任意工具链安装。
 
-进一步阅读：[架构](docs/architecture.md)、[接口](docs/api.md)、[阶段目标](docs/roadmap.md)、[设备验证](docs/device-validation.md)、[ELF 加载](docs/elf-loader.md)。
+进一步阅读：[架构](docs/architecture.md)、[接口](docs/api.md)、[阶段目标](docs/roadmap.md)、[设备验证](docs/device-validation.md)、[ELF 加载](docs/elf-loader.md)、[性能与协议验证](docs/runtime-performance-integration.md)。
 
 ## 开源许可
 

@@ -77,6 +77,7 @@ static void codec_errors_are_atomic(void) {
 #if !defined(SUCRUNE_SOCKET_CODEC_ONLY)
 #include <arpa/inet.h>
 #include <fcntl.h>
+#include <limits.h>
 #include <netinet/in.h>
 #include <sys/socket.h>
 #include <sys/un.h>
@@ -296,6 +297,108 @@ static void inet_name_length_and_truncation(void) {
     CHECK(length == 77U && output[0] == 0xa6U);
     finish(&f);
 }
+/* Exercise the same retained local-IO API used by Linux syscall 210.
+ * Host kernel results establish this helper contract, not Android policy. */
+static void setup_pair(struct fixture *f,int type) {
+    initialize(f);int32_t ids[2];CHECK(sucrune_socket_pair(&f->io,AF_UNIX,type|SOCK_NONBLOCK,0,ids)==0);
+    CHECK(ids[0]==0&&ids[1]==1);
+}
+static void transfer(int from,int to) {
+    char c=0;CHECK(send(from,"k",1U,MSG_NOSIGNAL)==1);
+    CHECK(recv(to,&c,1U,MSG_DONTWAIT)==1&&c=='k');
+}
+static void half_close(void) {
+    struct fixture f;setup_pair(&f,SOCK_STREAM);char c;
+    CHECK(send(f.handles[0],"x",1U,MSG_NOSIGNAL)==1);
+    CHECK(sucrune_socket_shutdown(&f.io,0,SHUT_WR)==0);
+    CHECK(recv(f.handles[1],&c,1U,MSG_DONTWAIT)==1&&c=='x');
+    CHECK(recv(f.handles[1],&c,1U,MSG_DONTWAIT)==0);
+    CHECK(send(f.handles[0],"x",1U,MSG_NOSIGNAL)==-1&&errno==EPIPE);
+    transfer(f.handles[1],f.handles[0]);
+    CHECK(sucrune_socket_shutdown(&f.io,0,SHUT_WR)==0);
+    finish(&f);
+}
+static void shutdown_modes(void) {
+    for(int how=SHUT_RD;how<=SHUT_RDWR;how++){
+        struct fixture f;setup_pair(&f,SOCK_STREAM);char c;
+        CHECK(sucrune_socket_shutdown(&f.io,0,how)==0);
+        if(how==SHUT_RD||how==SHUT_RDWR)CHECK(recv(f.handles[0],&c,1U,MSG_DONTWAIT)==0);
+        if(how==SHUT_WR||how==SHUT_RDWR)CHECK(send(f.handles[0],"x",1U,MSG_NOSIGNAL)==-1&&errno==EPIPE);
+        if(how==SHUT_RD)transfer(f.handles[0],f.handles[1]);
+        finish(&f);
+    }
+}
+static void other_pair_types(void) {
+    const int types[]={SOCK_DGRAM,SOCK_SEQPACKET};
+    for(size_t i=0;i<2U;i++){
+        struct fixture f;setup_pair(&f,types[i]);
+        CHECK(sucrune_socket_shutdown(&f.io,0,SHUT_WR)==0);
+        CHECK(send(f.handles[0],"x",1U,MSG_NOSIGNAL)==-1&&errno==EPIPE);
+        transfer(f.handles[1],f.handles[0]);finish(&f);
+    }
+}
+static void invalid_how_and_descriptors(void) {
+    struct fixture f;setup_pair(&f,SOCK_STREAM);
+    const int invalid[]={-1,3,INT_MAX};
+    for(size_t i=0;i<3U;i++){
+        CHECK(sucrune_socket_shutdown(&f.io,0,invalid[i])==-EINVAL);
+        CHECK(sucrune_socket_shutdown(&f.io,-1,invalid[i])==-EBADF);
+        transfer(f.handles[0],f.handles[1]);
+    }
+    f.pin_error=-ENOTSUP;CHECK(sucrune_socket_shutdown(&f.io,0,3)==-ENOTSOCK);
+    f.pin_error=-EMFILE;CHECK(sucrune_socket_shutdown(&f.io,0,SHUT_WR)==-EMFILE);
+    f.pin_error=0;finish(&f);
+    initialize(&f);int p[2];CHECK(pipe2(p,O_CLOEXEC|O_NONBLOCK)==0);
+    f.handles[0]=p[0];f.handles[1]=p[1];f.count=2;
+    CHECK(sucrune_socket_shutdown(&f.io,0,SHUT_WR)==-ENOTSOCK);
+    CHECK(sucrune_socket_shutdown(&f.io,0,3)==-ENOTSOCK);
+    char c;CHECK(write(p[1],"q",1U)==1&&read(p[0],&c,1U)==1&&c=='q');
+    finish(&f);
+}
+static void inet_is_not_local_bypass(void) {
+    struct fixture f;initialize(&f);f.handles[0]=socket(AF_INET,SOCK_STREAM|SOCK_CLOEXEC,0);
+    CHECK(f.handles[0]>=0);f.count=1;
+    CHECK(sucrune_socket_shutdown(&f.io,0,SHUT_WR)==-ENOTSOCK);
+    CHECK(sucrune_socket_shutdown(&f.io,0,3)==-ENOTSOCK);
+    int type=0;socklen_t size=sizeof(type);CHECK(getsockopt(f.handles[0],SOL_SOCKET,SO_TYPE,&type,&size)==0&&type==SOCK_STREAM);
+    finish(&f);
+}
+static void retained_identity(void) {
+    struct fixture f;setup_pair(&f,SOCK_STREAM);int original=f.handles[0];
+    int alias=fcntl(original,F_DUPFD_CLOEXEC,3);CHECK(alias>=0);f.reuse_on_pin=1;
+    CHECK(sucrune_socket_shutdown(&f.io,0,SHUT_WR)==0);
+    CHECK(f.handles[0]==original);char c;
+    CHECK(recv(f.handles[1],&c,1U,MSG_DONTWAIT)==0);
+    CHECK(send(alias,"x",1U,MSG_NOSIGNAL)==-1&&errno==EPIPE);
+    transfer(f.handles[1],alias);
+    CHECK(read(original,&c,1U)==0);
+    CHECK(sucrune_socket_shutdown(&f.io,0,SHUT_WR)==-ENOTSOCK);
+    CHECK(close(alias)==0);finish(&f);
+}
+static void named_pair_is_rejected(void) {
+    struct fixture f;setup_pair(&f,SOCK_DGRAM);struct sockaddr_un address={.sun_family=AF_UNIX};
+    int n=snprintf(address.sun_path+1U,sizeof(address.sun_path)-1U,"sugar-shutdown-check-%ld",(long)getpid());
+    CHECK(n>0&&(size_t)n<sizeof(address.sun_path)-1U);
+    socklen_t size=(socklen_t)(offsetof(struct sockaddr_un,sun_path)+1U+(size_t)n);
+    if(bind(f.handles[0],(struct sockaddr *)&address,size)!=0){
+        int error=errno; CHECK(error==EACCES||error==EPERM);
+        finish(&f); passed--; skipped++;
+        printf("SKIP named_pair_is_rejected: abstract bind denied with errno=%d.\n",error);return;
+    }
+    CHECK(sucrune_socket_shutdown(&f.io,0,SHUT_WR)==-ENOTSUP);
+    CHECK(sucrune_socket_shutdown(&f.io,1,SHUT_WR)==-ENOTSUP);
+    transfer(f.handles[0],f.handles[1]);transfer(f.handles[1],f.handles[0]);
+    finish(&f);
+}
+static int denied_acquire(void *context,const int32_t *fds,size_t count,enum sucrune_local_pin_mode mode,struct sucrune_local_pin *pins){
+    (void)context;(void)fds;(void)count;(void)mode;(void)pins;return -ENOMEM;
+}
+static void callback_failures(void) {
+    CHECK(sucrune_socket_shutdown(NULL,0,SHUT_WR)==-EINVAL);
+    struct fixture f;initialize(&f);f.io.ops.acquire_many=denied_acquire;
+    CHECK(sucrune_socket_shutdown(&f.io,0,SHUT_WR)==-ENOMEM);
+    CHECK(f.released==0); passed++;
+}
 #endif
 
 int main(void) {
@@ -304,10 +407,12 @@ int main(void) {
     pair_flags_and_transport(); creation_rollback(); options_and_retained_identity();
     missing_local_alias_is_not_a_socket();
     unnamed_names_and_retained_identity(); named_unix_addresses_are_private(); inet_name_length_and_truncation();
+    half_close(); shutdown_modes(); other_pair_types(); invalid_how_and_descriptors();
+    inet_is_not_local_bypass(); retained_identity(); named_pair_is_rejected(); callback_failures();
 #endif
     printf("Guest socket foundations: %u/%u passed, %u skipped; sockaddr codecs", passed, passed + skipped, skipped);
 #if !defined(SUCRUNE_SOCKET_CODEC_ONLY)
-    printf(", local socketpair rollback/transport, retained query identity and private socket names");
+    printf(", local socketpair rollback/transport, retained query identity, private socket names and unnamed shutdown");
 #endif
     puts(". No Android app network capability is established.");
     return 0;

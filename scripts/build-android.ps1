@@ -11,6 +11,12 @@ param(
     [string]$Zig = 'zig',
     [ValidateSet('debug', 'validation')]
     [string]$Variant = 'debug',
+    [ValidateSet('ON', 'OFF')]
+    [string]$BrokerAcceleration = 'ON',
+    [ValidateSet('ON', 'OFF')]
+    [string]$BrokerSchedulerAuto = 'OFF',
+    [ValidateSet('ON', 'OFF')]
+    [string]$BrokerAffinity = 'OFF',
     [switch]$Offline
 )
 
@@ -101,6 +107,8 @@ try {
     & (Join-Path $PSScriptRoot 'build-linux-programs.ps1') -Zig $Zig
     & (Join-Path $PSScriptRoot 'build-go-android.ps1') -Go $Go -SdkRoot $SdkRoot
     $arguments = @('--no-daemon', "-Psucrune.cmakeVersion=$CMakeVersion", "-Psucrune.testBuildType=$Variant")
+    $arguments += @("-Psucrune.brokerAcceleration=$BrokerAcceleration",
+        "-Psucrune.brokerSchedulerAuto=$BrokerSchedulerAuto", "-Psucrune.brokerAffinity=$BrokerAffinity")
     if ($Offline) { $arguments += '--offline' }
     $taskVariant = $Variant.Substring(0, 1).ToUpperInvariant() + $Variant.Substring(1)
     $arguments += @((":probeapp:assemble" + $taskVariant), (":probeapp:assemble" + $taskVariant + 'AndroidTest'), (":probeapp:lint" + $taskVariant))

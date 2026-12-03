@@ -34,6 +34,22 @@ cmake --build .build/native-linux --parallel
 ctest --test-dir .build/native-linux --output-on-failure
 ```
 
+`guest_socket_kernel` exercises the existing sockaddr/socketpair tests and
+unnamed AF_UNIX `shutdown` through the retained guest-FD API. It covers
+queued data before write-half EOF, independent read/write shutdown, repeated
+shutdown, STREAM/DGRAM/SEQPACKET pairs, descriptor/error precedence and
+close/reuse after pinning. Non-socket and INET descriptors are rejected by
+this local helper; INET traffic keeps the network broker path. Named UNIX
+sockets remain outside this added authority. If the host denies the abstract
+bind fixture with EACCES/EPERM, it is explicitly skipped, not passed.
+
+Run this focused kernel test with
+`ctest --test-dir .build/native-linux -R ^guest_socket_kernel$ --output-on-failure`.
+This does not exercise Android Binder/isolated-process startup. The shutdown
+fix is in the ordinary Linux syscall route and does not require the optional
+shared broker scheduler or the experimental in-process launcher. Real App
+Node execution and cleanup need their separate integration evidence.
+
 The Linux guest-thread test requires ARM64 and returns CTest's configured skip
 code on other architectures. It executes host-native guest thread entry, so it
 also needs the Linux kernel's signal/seccomp facilities. The ELF parser test

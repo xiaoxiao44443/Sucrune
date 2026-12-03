@@ -8,6 +8,18 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Windows" AND NOT ANDROID)
     include(host_tests.cmake)
     return()
 endif()
+option(SUCRUNE_BROKER_ACCELERATION "Enable negotiated per-session shared broker transport" ON)
+option(SUCRUNE_BROKER_SCHEDULER_AUTO "Enable bounded adaptive broker wait bursts" OFF)
+option(SUCRUNE_BROKER_AFFINITY "Allow dedicated broker thread CPU grouping" OFF)
+if(SUCRUNE_BROKER_ACCELERATION)
+    add_compile_definitions(SUCRUNE_BROKER_ACCELERATION)
+endif()
+if(SUCRUNE_BROKER_SCHEDULER_AUTO)
+    add_compile_definitions(SUCRUNE_BROKER_SCHEDULER_AUTO)
+endif()
+if(SUCRUNE_BROKER_AFFINITY)
+    add_compile_definitions(SUCRUNE_BROKER_AFFINITY)
+endif()
 enable_language(ASM)
 
 if(NOT CMAKE_SYSTEM_NAME STREQUAL "Linux" AND NOT ANDROID)
@@ -19,9 +31,9 @@ find_package(Threads REQUIRED)
 set(PROBE_SOURCES probe.c trap.S)
 if(ANDROID)
     add_library(sucrune_probe SHARED ${PROBE_SOURCES} jni.c elf_loader.c loader_tests.c elf_probe.c guest_entry.S
-        shell_runtime.c workspace_broker.c guest_landlock.c workspace_locks.c workspace_links.c workspace_links_recover.c runtime_jni.c guest_memory.c guest_fds.c signal_gate.S program_catalog.c
+        shell_runtime.c workspace_broker.c pathwalk_fast.c guest_landlock.c workspace_locks.c workspace_links.c workspace_links_recover.c runtime_jni.c guest_memory.c guest_fds.c signal_gate.S program_catalog.c
         guest_space.c linux_elf.c guest_gates.c linux_runner.c guest_signals.c guest_threads.c guest_thread_entry.S guest_local_io.c guest_sockets.c
-        broker_transport.c network_broker.c guest_network.c process_probe.c dns_proxy.c)
+        broker_transport.c broker_channel.c broker_scheduler.c network_broker.c guest_network.c process_probe.c dns_proxy.c)
     target_link_libraries(sucrune_probe PRIVATE dl android)
     target_sources(sucrune_probe PRIVATE network_probe.c pty_probe.c pty_runtime.c guest_processes.c project_scope.c guest_fork_child.c guest_fork_entry.S)
     # Packaged as a native library so Android installs it into nativeLibraryDir,
@@ -29,7 +41,7 @@ if(ANDROID)
     add_executable(sucrune_runner linux_runner.c shell_runtime.c elf_loader.c loader_tests.c
         guest_entry.S signal_gate.S guest_memory.c guest_fds.c guest_space.c guest_gates.c
         linux_elf.c program_catalog.c guest_signals.c guest_threads.c guest_thread_entry.S guest_local_io.c guest_sockets.c
-        broker_transport.c network_broker.c guest_network.c process_probe.c)
+        broker_transport.c broker_channel.c broker_scheduler.c network_broker.c guest_network.c process_probe.c)
     set_target_properties(sucrune_runner PROPERTIES OUTPUT_NAME "libsucrune_runner.so")
     target_sources(sucrune_probe PRIVATE guest_exec_receive.c pty_child.c pty_broker.c pty_session.c guest_proc.c)
     target_sources(sucrune_runner PRIVATE guest_exec_receive.c pty_child.c pty_session.c guest_proc.c)
@@ -125,8 +137,8 @@ if(NOT ANDROID)
     target_compile_features(sucrune_guest_fds_tests PRIVATE c_std_11)
     target_compile_options(sucrune_guest_fds_tests PRIVATE -Wall -Wextra -Werror -Wconversion -Wshadow)
     add_test(NAME guest_fd_ownership COMMAND sucrune_guest_fds_tests)
-    add_executable(sucrune_workspace_broker_tests workspace_broker.c guest_landlock.c workspace_locks.c workspace_links.c workspace_links_recover.c workspace_broker_tests.c guest_fds.c
-        broker_transport.c network_broker.c guest_sockets.c dns_proxy.c pty_runtime.c pty_broker.c)
+    add_executable(sucrune_workspace_broker_tests workspace_broker.c pathwalk_fast.c guest_landlock.c workspace_locks.c workspace_links.c workspace_links_recover.c workspace_broker_tests.c guest_fds.c
+        broker_transport.c broker_channel.c broker_scheduler.c network_broker.c guest_sockets.c dns_proxy.c pty_runtime.c pty_broker.c)
     target_compile_features(sucrune_workspace_broker_tests PRIVATE c_std_11)
     target_compile_definitions(sucrune_workspace_broker_tests PRIVATE _GNU_SOURCE)
     target_compile_options(sucrune_workspace_broker_tests PRIVATE -Wall -Wextra -Werror -Wconversion -Wshadow)
@@ -138,8 +150,8 @@ if(NOT ANDROID)
     add_test(NAME workspace_link_recovery COMMAND sucrune_link_recovery_tests)
     set_tests_properties(workspace_broker_boundaries PROPERTIES TIMEOUT 15)
     foreach(network_test IN ITEMS network_broker broker_transport)
-        add_executable(sucrune_${network_test}_tests ${network_test}_tests.c workspace_broker.c guest_landlock.c workspace_locks.c workspace_links.c workspace_links_recover.c
-            network_broker.c broker_transport.c guest_network.c guest_sockets.c guest_fds.c dns_proxy.c pty_runtime.c pty_broker.c)
+        add_executable(sucrune_${network_test}_tests ${network_test}_tests.c workspace_broker.c pathwalk_fast.c guest_landlock.c workspace_locks.c workspace_links.c workspace_links_recover.c
+            network_broker.c broker_transport.c broker_channel.c broker_scheduler.c guest_network.c guest_sockets.c guest_fds.c dns_proxy.c pty_runtime.c pty_broker.c)
         target_compile_features(sucrune_${network_test}_tests PRIVATE c_std_11)
         target_compile_definitions(sucrune_${network_test}_tests PRIVATE _GNU_SOURCE)
         target_compile_options(sucrune_${network_test}_tests PRIVATE -Wall -Wextra -Werror -Wconversion -Wshadow)

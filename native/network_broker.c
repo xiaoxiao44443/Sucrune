@@ -475,7 +475,7 @@ static void forward_echo(struct sucrune_network_broker *network, struct sucrune_
     (void)sendmsg(slot->echo_peer, &message, MSG_DONTWAIT | MSG_NOSIGNAL);
 }
 
-int sucrune_network_wait_control(struct sucrune_network_broker *network, int control_fd) {
+int sucrune_network_wait_control_ready(struct sucrune_network_broker *network,int control_fd,int shared_ready) {
     if (network->echo_count == 0U) return 0;
     struct pollfd fds[1U + SUCRUNE_NET_RESOURCE_LIMIT] = {{.fd=control_fd, .events=POLLIN}};
     struct sucrune_net_slot *slots[SUCRUNE_NET_RESOURCE_LIMIT];
@@ -487,14 +487,17 @@ int sucrune_network_wait_control(struct sucrune_network_broker *network, int con
         fds[count++] = (struct pollfd){.fd=slot->fd, .events=POLLIN};
     }
     for (;;) {
-        if (poll(fds, count, -1) < 0) {
+        if (poll(fds, count, shared_ready ? 0 : -1) < 0) {
             if (errno == EINTR) continue;
             return -errno;
         }
         for (nfds_t i = 1; i < count; i++)
             if (fds[i].revents) forward_echo(network, slots[i - 1U]);
-        if (fds[0].revents) return 0;
+        if (shared_ready || fds[0].revents) return 0;
     }
+}
+int sucrune_network_wait_control(struct sucrune_network_broker *network,int control_fd) {
+    return sucrune_network_wait_control_ready(network,control_fd,0);
 }
 static int encode_address(const struct sockaddr_storage *storage, socklen_t length,
         struct sucrune_response *response) {

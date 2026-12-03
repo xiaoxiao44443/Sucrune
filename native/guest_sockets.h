@@ -60,4 +60,11 @@ int sucrune_socket_get_option(struct sucrune_local_io *io, int32_t guest_fd,
 int sucrune_socket_get_name(struct sucrune_local_io *io, int32_t guest_fd,
     int peer, void *value, size_t capacity, size_t *length);
 
+/* Shut down only a retained guest-visible unnamed AF_UNIX socket pair endpoint.
+ * No host descriptor numbers, host names or INET policy bypass are accepted.
+ * Validate the mapped descriptor before how, preserving EBADF/ENOTSOCK.
+ * The retained alias prevents another guest thread's close/reuse from changing
+ * which open description is affected. INET sockets keep the network broker path. */
+int sucrune_socket_shutdown(struct sucrune_local_io *io, int32_t guest_fd, int how);
+
 #endif

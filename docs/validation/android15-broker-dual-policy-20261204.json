@@ -1,0 +1,739 @@
+{
+  "started_utc": "2026-12-03T19:21:27.861051+00:00",
+  "runs": [
+    {
+      "index": 1,
+      "binary": "channel-blocking-test-arm64",
+      "binary_sha256": "7d5ffa044ea95c75d846ee27724ed62c8b2752127562774aba56f2925685682d",
+      "expected_policy": "off",
+      "returncode": 0,
+      "stdout": "CHANNEL_CONFIG {\"shared_channel\":true,\"scheduler\":\"off\",\"affinity\":false}\nCHANNEL_CASE {\"name\":\"two_sessions_reexec_rights\",\"fd_restored\":true,\"other_session_survived\":true,\"shared_b\":344}\nCHANNEL_CASE {\"name\":\"peer_close_reuse\",\"fd_restored\":true}\nCHANNEL_CASE {\"name\":\"zero_timeout_ready_and_empty\",\"shared_ready\":true,\"ordinary_right_ready\":true,\"empty_timeout\":true,\"fd_restored\":true}\nCHANNEL_CASE {\"name\":\"real_icmp_echo_with_shared\",\"echo_waits\":130,\"shared\":128,\"loopback_reply\":true,\"fd_restored\":true}\nCHANNEL_SCHEDULER {\"policy\":\"off\",\"endpoints\":17,\"waits\":1844,\"bursts\":0,\"reserved_us\":0,\"spent_us\":0}\nCHANNEL_COMPLETE {\"cases\":4,\"checks\":3283,\"uid\":2000}\n",
+      "stderr": "",
+      "passed": true,
+      "receipts": {
+        "CHANNEL_CONFIG": [
+          {
+            "shared_channel": true,
+            "scheduler": "off",
+            "affinity": false
+          }
+        ],
+        "CHANNEL_CASE": [
+          {
+            "name": "two_sessions_reexec_rights",
+            "fd_restored": true,
+            "other_session_survived": true,
+            "shared_b": 344
+          },
+          {
+            "name": "peer_close_reuse",
+            "fd_restored": true
+          },
+          {
+            "name": "zero_timeout_ready_and_empty",
+            "shared_ready": true,
+            "ordinary_right_ready": true,
+            "empty_timeout": true,
+            "fd_restored": true
+          },
+          {
+            "name": "real_icmp_echo_with_shared",
+            "echo_waits": 130,
+            "shared": 128,
+            "loopback_reply": true,
+            "fd_restored": true
+          }
+        ],
+        "CHANNEL_SCHEDULER": [
+          {
+            "policy": "off",
+            "endpoints": 17,
+            "waits": 1844,
+            "bursts": 0,
+            "reserved_us": 0,
+            "spent_us": 0
+          }
+        ],
+        "CHANNEL_COMPLETE": [
+          {
+            "cases": 4,
+            "checks": 3283,
+            "uid": 2000
+          }
+        ]
+      }
+    },
+    {
+      "index": 2,
+      "binary": "channel-test-arm64",
+      "binary_sha256": "f23f3d7593ae90171b41e1b1ad54d59edf0bf89404747c736f8a6170f0dc2389",
+      "expected_policy": "auto",
+      "returncode": 0,
+      "stdout": "CHANNEL_CONFIG {\"shared_channel\":true,\"scheduler\":\"auto\",\"affinity\":false}\nCHANNEL_CASE {\"name\":\"two_sessions_reexec_rights\",\"fd_restored\":true,\"other_session_survived\":true,\"shared_b\":344}\nCHANNEL_CASE {\"name\":\"peer_close_reuse\",\"fd_restored\":true}\nCHANNEL_CASE {\"name\":\"zero_timeout_ready_and_empty\",\"shared_ready\":true,\"ordinary_right_ready\":true,\"empty_timeout\":true,\"fd_restored\":true}\nCHANNEL_CASE {\"name\":\"real_icmp_echo_with_shared\",\"echo_waits\":130,\"shared\":128,\"loopback_reply\":true,\"fd_restored\":true}\nCHANNEL_SCHEDULER {\"policy\":\"auto\",\"endpoints\":17,\"waits\":1845,\"bursts\":894,\"reserved_us\":142938,\"spent_us\":6006}\nCHANNEL_COMPLETE {\"cases\":4,\"checks\":3249,\"uid\":2000}\n",
+      "stderr": "",
+      "passed": true,
+      "receipts": {
+        "CHANNEL_CONFIG": [
+          {
+            "shared_channel": true,
+            "scheduler": "auto",
+            "affinity": false
+          }
+        ],
+        "CHANNEL_CASE": [
+          {
+            "name": "two_sessions_reexec_rights",
+            "fd_restored": true,
+            "other_session_survived": true,
+            "shared_b": 344
+          },
+          {
+            "name": "peer_close_reuse",
+            "fd_restored": true
+          },
+          {
+            "name": "zero_timeout_ready_and_empty",
+            "shared_ready": true,
+            "ordinary_right_ready": true,
+            "empty_timeout": true,
+            "fd_restored": true
+          },
+          {
+            "name": "real_icmp_echo_with_shared",
+            "echo_waits": 130,
+            "shared": 128,
+            "loopback_reply": true,
+            "fd_restored": true
+          }
+        ],
+        "CHANNEL_SCHEDULER": [
+          {
+            "policy": "auto",
+            "endpoints": 17,
+            "waits": 1845,
+            "bursts": 894,
+            "reserved_us": 142938,
+            "spent_us": 6006
+          }
+        ],
+        "CHANNEL_COMPLETE": [
+          {
+            "cases": 4,
+            "checks": 3249,
+            "uid": 2000
+          }
+        ]
+      }
+    },
+    {
+      "index": 3,
+      "binary": "channel-test-arm64",
+      "binary_sha256": "f23f3d7593ae90171b41e1b1ad54d59edf0bf89404747c736f8a6170f0dc2389",
+      "expected_policy": "auto",
+      "returncode": 0,
+      "stdout": "CHANNEL_CONFIG {\"shared_channel\":true,\"scheduler\":\"auto\",\"affinity\":false}\nCHANNEL_CASE {\"name\":\"two_sessions_reexec_rights\",\"fd_restored\":true,\"other_session_survived\":true,\"shared_b\":344}\nCHANNEL_CASE {\"name\":\"peer_close_reuse\",\"fd_restored\":true}\nCHANNEL_CASE {\"name\":\"zero_timeout_ready_and_empty\",\"shared_ready\":true,\"ordinary_right_ready\":true,\"empty_timeout\":true,\"fd_restored\":true}\nCHANNEL_CASE {\"name\":\"real_icmp_echo_with_shared\",\"echo_waits\":130,\"shared\":128,\"loopback_reply\":true,\"fd_restored\":true}\nCHANNEL_SCHEDULER {\"policy\":\"auto\",\"endpoints\":17,\"waits\":1845,\"bursts\":361,\"reserved_us\":40093,\"spent_us\":4539}\nCHANNEL_COMPLETE {\"cases\":4,\"checks\":3249,\"uid\":2000}\n",
+      "stderr": "",
+      "passed": true,
+      "receipts": {
+        "CHANNEL_CONFIG": [
+          {
+            "shared_channel": true,
+            "scheduler": "auto",
+            "affinity": false
+          }
+        ],
+        "CHANNEL_CASE": [
+          {
+            "name": "two_sessions_reexec_rights",
+            "fd_restored": true,
+            "other_session_survived": true,
+            "shared_b": 344
+          },
+          {
+            "name": "peer_close_reuse",
+            "fd_restored": true
+          },
+          {
+            "name": "zero_timeout_ready_and_empty",
+            "shared_ready": true,
+            "ordinary_right_ready": true,
+            "empty_timeout": true,
+            "fd_restored": true
+          },
+          {
+            "name": "real_icmp_echo_with_shared",
+            "echo_waits": 130,
+            "shared": 128,
+            "loopback_reply": true,
+            "fd_restored": true
+          }
+        ],
+        "CHANNEL_SCHEDULER": [
+          {
+            "policy": "auto",
+            "endpoints": 17,
+            "waits": 1845,
+            "bursts": 361,
+            "reserved_us": 40093,
+            "spent_us": 4539
+          }
+        ],
+        "CHANNEL_COMPLETE": [
+          {
+            "cases": 4,
+            "checks": 3249,
+            "uid": 2000
+          }
+        ]
+      }
+    },
+    {
+      "index": 4,
+      "binary": "channel-blocking-test-arm64",
+      "binary_sha256": "7d5ffa044ea95c75d846ee27724ed62c8b2752127562774aba56f2925685682d",
+      "expected_policy": "off",
+      "returncode": 0,
+      "stdout": "CHANNEL_CONFIG {\"shared_channel\":true,\"scheduler\":\"off\",\"affinity\":false}\nCHANNEL_CASE {\"name\":\"two_sessions_reexec_rights\",\"fd_restored\":true,\"other_session_survived\":true,\"shared_b\":344}\nCHANNEL_CASE {\"name\":\"peer_close_reuse\",\"fd_restored\":true}\nCHANNEL_CASE {\"name\":\"zero_timeout_ready_and_empty\",\"shared_ready\":true,\"ordinary_right_ready\":true,\"empty_timeout\":true,\"fd_restored\":true}\nCHANNEL_CASE {\"name\":\"real_icmp_echo_with_shared\",\"echo_waits\":130,\"shared\":128,\"loopback_reply\":true,\"fd_restored\":true}\nCHANNEL_SCHEDULER {\"policy\":\"off\",\"endpoints\":17,\"waits\":1844,\"bursts\":0,\"reserved_us\":0,\"spent_us\":0}\nCHANNEL_COMPLETE {\"cases\":4,\"checks\":3283,\"uid\":2000}\n",
+      "stderr": "",
+      "passed": true,
+      "receipts": {
+        "CHANNEL_CONFIG": [
+          {
+            "shared_channel": true,
+            "scheduler": "off",
+            "affinity": false
+          }
+        ],
+        "CHANNEL_CASE": [
+          {
+            "name": "two_sessions_reexec_rights",
+            "fd_restored": true,
+            "other_session_survived": true,
+            "shared_b": 344
+          },
+          {
+            "name": "peer_close_reuse",
+            "fd_restored": true
+          },
+          {
+            "name": "zero_timeout_ready_and_empty",
+            "shared_ready": true,
+            "ordinary_right_ready": true,
+            "empty_timeout": true,
+            "fd_restored": true
+          },
+          {
+            "name": "real_icmp_echo_with_shared",
+            "echo_waits": 130,
+            "shared": 128,
+            "loopback_reply": true,
+            "fd_restored": true
+          }
+        ],
+        "CHANNEL_SCHEDULER": [
+          {
+            "policy": "off",
+            "endpoints": 17,
+            "waits": 1844,
+            "bursts": 0,
+            "reserved_us": 0,
+            "spent_us": 0
+          }
+        ],
+        "CHANNEL_COMPLETE": [
+          {
+            "cases": 4,
+            "checks": 3283,
+            "uid": 2000
+          }
+        ]
+      }
+    },
+    {
+      "index": 5,
+      "binary": "channel-blocking-test-arm64",
+      "binary_sha256": "7d5ffa044ea95c75d846ee27724ed62c8b2752127562774aba56f2925685682d",
+      "expected_policy": "off",
+      "returncode": 0,
+      "stdout": "CHANNEL_CONFIG {\"shared_channel\":true,\"scheduler\":\"off\",\"affinity\":false}\nCHANNEL_CASE {\"name\":\"two_sessions_reexec_rights\",\"fd_restored\":true,\"other_session_survived\":true,\"shared_b\":344}\nCHANNEL_CASE {\"name\":\"peer_close_reuse\",\"fd_restored\":true}\nCHANNEL_CASE {\"name\":\"zero_timeout_ready_and_empty\",\"shared_ready\":true,\"ordinary_right_ready\":true,\"empty_timeout\":true,\"fd_restored\":true}\nCHANNEL_CASE {\"name\":\"real_icmp_echo_with_shared\",\"echo_waits\":130,\"shared\":128,\"loopback_reply\":true,\"fd_restored\":true}\nCHANNEL_SCHEDULER {\"policy\":\"off\",\"endpoints\":17,\"waits\":1844,\"bursts\":0,\"reserved_us\":0,\"spent_us\":0}\nCHANNEL_COMPLETE {\"cases\":4,\"checks\":3283,\"uid\":2000}\n",
+      "stderr": "",
+      "passed": true,
+      "receipts": {
+        "CHANNEL_CONFIG": [
+          {
+            "shared_channel": true,
+            "scheduler": "off",
+            "affinity": false
+          }
+        ],
+        "CHANNEL_CASE": [
+          {
+            "name": "two_sessions_reexec_rights",
+            "fd_restored": true,
+            "other_session_survived": true,
+            "shared_b": 344
+          },
+          {
+            "name": "peer_close_reuse",
+            "fd_restored": true
+          },
+          {
+            "name": "zero_timeout_ready_and_empty",
+            "shared_ready": true,
+            "ordinary_right_ready": true,
+            "empty_timeout": true,
+            "fd_restored": true
+          },
+          {
+            "name": "real_icmp_echo_with_shared",
+            "echo_waits": 130,
+            "shared": 128,
+            "loopback_reply": true,
+            "fd_restored": true
+          }
+        ],
+        "CHANNEL_SCHEDULER": [
+          {
+            "policy": "off",
+            "endpoints": 17,
+            "waits": 1844,
+            "bursts": 0,
+            "reserved_us": 0,
+            "spent_us": 0
+          }
+        ],
+        "CHANNEL_COMPLETE": [
+          {
+            "cases": 4,
+            "checks": 3283,
+            "uid": 2000
+          }
+        ]
+      }
+    },
+    {
+      "index": 6,
+      "binary": "channel-test-arm64",
+      "binary_sha256": "f23f3d7593ae90171b41e1b1ad54d59edf0bf89404747c736f8a6170f0dc2389",
+      "expected_policy": "auto",
+      "returncode": 0,
+      "stdout": "CHANNEL_CONFIG {\"shared_channel\":true,\"scheduler\":\"auto\",\"affinity\":false}\nCHANNEL_CASE {\"name\":\"two_sessions_reexec_rights\",\"fd_restored\":true,\"other_session_survived\":true,\"shared_b\":344}\nCHANNEL_CASE {\"name\":\"peer_close_reuse\",\"fd_restored\":true}\nCHANNEL_CASE {\"name\":\"zero_timeout_ready_and_empty\",\"shared_ready\":true,\"ordinary_right_ready\":true,\"empty_timeout\":true,\"fd_restored\":true}\nCHANNEL_CASE {\"name\":\"real_icmp_echo_with_shared\",\"echo_waits\":130,\"shared\":128,\"loopback_reply\":true,\"fd_restored\":true}\nCHANNEL_SCHEDULER {\"policy\":\"auto\",\"endpoints\":17,\"waits\":1845,\"bursts\":1326,\"reserved_us\":230896,\"spent_us\":4948}\nCHANNEL_COMPLETE {\"cases\":4,\"checks\":3249,\"uid\":2000}\n",
+      "stderr": "",
+      "passed": true,
+      "receipts": {
+        "CHANNEL_CONFIG": [
+          {
+            "shared_channel": true,
+            "scheduler": "auto",
+            "affinity": false
+          }
+        ],
+        "CHANNEL_CASE": [
+          {
+            "name": "two_sessions_reexec_rights",
+            "fd_restored": true,
+            "other_session_survived": true,
+            "shared_b": 344
+          },
+          {
+            "name": "peer_close_reuse",
+            "fd_restored": true
+          },
+          {
+            "name": "zero_timeout_ready_and_empty",
+            "shared_ready": true,
+            "ordinary_right_ready": true,
+            "empty_timeout": true,
+            "fd_restored": true
+          },
+          {
+            "name": "real_icmp_echo_with_shared",
+            "echo_waits": 130,
+            "shared": 128,
+            "loopback_reply": true,
+            "fd_restored": true
+          }
+        ],
+        "CHANNEL_SCHEDULER": [
+          {
+            "policy": "auto",
+            "endpoints": 17,
+            "waits": 1845,
+            "bursts": 1326,
+            "reserved_us": 230896,
+            "spent_us": 4948
+          }
+        ],
+        "CHANNEL_COMPLETE": [
+          {
+            "cases": 4,
+            "checks": 3249,
+            "uid": 2000
+          }
+        ]
+      }
+    }
+  ],
+  "scope": "Android ARM64 Shell UID protocol regression, not App isolation or startup performance",
+  "status": "passed",
+  "cleanup": true,
+  "build_sha256": "75189f2c9252ad63cde11613fc90ac71b5ca36c3b912aee2221a57073eb718ce",
+  "build": {
+    "status": "compiled_not_device_executed",
+    "target": "aarch64-linux-android29",
+    "compiler": "E:\\project\\DSHA\\.tmp\\codex\\toolchains\\android-sdk\\ndk\\26.3.11579264\\toolchains\\llvm\\prebuilt\\windows-x86_64\\bin\\clang.exe",
+    "compiler_version": "Android (11349228, based on r487747e) clang version 17.0.2 (https://android.googlesource.com/toolchain/llvm-project d9f89f4d16663d5012e5c09495f3b30ece3d2362)\nTarget: x86_64-w64-windows-gnu\nThread model: posix\nInstalledDir: E:/project/DSHA/.tmp/codex/toolchains/android-sdk/ndk/26.3.11579264/toolchains/llvm/prebuilt/windows-x86_64/bin",
+    "binaries": [
+      {
+        "binary": "E:\\project\\some-idea\\.tmp\\broker-dual-checks-20261204\\build\\leaf-stat-test-arm64",
+        "binary_sha256": "ca26b219a3a5eb8d15dc24a41e7734aa1df6f6856320d967117ce59882e379b0",
+        "argv": [
+          "<owned absolute temporary parent>"
+        ],
+        "sources": [
+          "native/tests/broker/leaf_stat_test.c",
+          "native/workspace_broker.c",
+          "native/pathwalk_fast.c",
+          "native/guest_landlock.c",
+          "native/workspace_locks.c",
+          "native/workspace_links.c",
+          "native/workspace_links_recover.c",
+          "native/guest_fds.c",
+          "native/broker_transport.c",
+          "native/broker_channel.c",
+          "native/broker_scheduler.c",
+          "native/network_broker.c",
+          "native/guest_sockets.c",
+          "native/dns_proxy.c",
+          "native/pty_runtime.c",
+          "native/pty_broker.c"
+        ],
+        "compile_command": [
+          "E:\\project\\DSHA\\.tmp\\codex\\toolchains\\android-sdk\\ndk\\26.3.11579264\\toolchains\\llvm\\prebuilt\\windows-x86_64\\bin\\clang.exe",
+          "--target=aarch64-linux-android29",
+          "-std=c11",
+          "-O2",
+          "-fPIE",
+          "-pie",
+          "-pthread",
+          "-D_GNU_SOURCE",
+          "-Wall",
+          "-Wextra",
+          "-Werror",
+          "-Wconversion",
+          "-Wshadow",
+          "-IE:\\project\\Sucrune\\native",
+          "-DSUCRUNE_BROKER_ACCELERATION",
+          "-ffunction-sections",
+          "-fdata-sections",
+          "-Wl,--gc-sections",
+          "-Wl,--wrap=fstatat",
+          "-landroid",
+          "E:\\project\\Sucrune\\native\\tests\\broker\\leaf_stat_test.c",
+          "E:\\project\\Sucrune\\native\\workspace_broker.c",
+          "E:\\project\\Sucrune\\native\\pathwalk_fast.c",
+          "E:\\project\\Sucrune\\native\\guest_landlock.c",
+          "E:\\project\\Sucrune\\native\\workspace_locks.c",
+          "E:\\project\\Sucrune\\native\\workspace_links.c",
+          "E:\\project\\Sucrune\\native\\workspace_links_recover.c",
+          "E:\\project\\Sucrune\\native\\guest_fds.c",
+          "E:\\project\\Sucrune\\native\\broker_transport.c",
+          "E:\\project\\Sucrune\\native\\broker_channel.c",
+          "E:\\project\\Sucrune\\native\\broker_scheduler.c",
+          "E:\\project\\Sucrune\\native\\network_broker.c",
+          "E:\\project\\Sucrune\\native\\guest_sockets.c",
+          "E:\\project\\Sucrune\\native\\dns_proxy.c",
+          "E:\\project\\Sucrune\\native\\pty_runtime.c",
+          "E:\\project\\Sucrune\\native\\pty_broker.c",
+          "-o",
+          "E:\\project\\some-idea\\.tmp\\broker-dual-checks-20261204\\build\\leaf-stat-test-arm64.partial"
+        ]
+      },
+      {
+        "binary": "E:\\project\\some-idea\\.tmp\\broker-dual-checks-20261204\\build\\channel-blocking-test-arm64",
+        "binary_sha256": "7d5ffa044ea95c75d846ee27724ed62c8b2752127562774aba56f2925685682d",
+        "argv": [],
+        "sources": [
+          "native/tests/broker/channel_test.c",
+          "native/broker_channel.c",
+          "native/broker_transport.c",
+          "native/broker_scheduler.c",
+          "native/network_broker.c",
+          "native/guest_sockets.c"
+        ],
+        "compile_command": [
+          "E:\\project\\DSHA\\.tmp\\codex\\toolchains\\android-sdk\\ndk\\26.3.11579264\\toolchains\\llvm\\prebuilt\\windows-x86_64\\bin\\clang.exe",
+          "--target=aarch64-linux-android29",
+          "-std=c11",
+          "-O2",
+          "-fPIE",
+          "-pie",
+          "-pthread",
+          "-D_GNU_SOURCE",
+          "-Wall",
+          "-Wextra",
+          "-Werror",
+          "-Wconversion",
+          "-Wshadow",
+          "-IE:\\project\\Sucrune\\native",
+          "-DSUCRUNE_BROKER_ACCELERATION",
+          "-ffunction-sections",
+          "-fdata-sections",
+          "-Wl,--gc-sections",
+          "E:\\project\\Sucrune\\native\\tests\\broker\\channel_test.c",
+          "E:\\project\\Sucrune\\native\\broker_channel.c",
+          "E:\\project\\Sucrune\\native\\broker_transport.c",
+          "E:\\project\\Sucrune\\native\\broker_scheduler.c",
+          "E:\\project\\Sucrune\\native\\network_broker.c",
+          "E:\\project\\Sucrune\\native\\guest_sockets.c",
+          "-o",
+          "E:\\project\\some-idea\\.tmp\\broker-dual-checks-20261204\\build\\channel-blocking-test-arm64.partial"
+        ],
+        "features": {
+          "shared_channel": true,
+          "scheduler_auto": false,
+          "affinity": false
+        }
+      },
+      {
+        "binary": "E:\\project\\some-idea\\.tmp\\broker-dual-checks-20261204\\build\\channel-test-arm64",
+        "binary_sha256": "f23f3d7593ae90171b41e1b1ad54d59edf0bf89404747c736f8a6170f0dc2389",
+        "argv": [],
+        "sources": [
+          "native/tests/broker/channel_test.c",
+          "native/broker_channel.c",
+          "native/broker_transport.c",
+          "native/broker_scheduler.c",
+          "native/network_broker.c",
+          "native/guest_sockets.c"
+        ],
+        "compile_command": [
+          "E:\\project\\DSHA\\.tmp\\codex\\toolchains\\android-sdk\\ndk\\26.3.11579264\\toolchains\\llvm\\prebuilt\\windows-x86_64\\bin\\clang.exe",
+          "--target=aarch64-linux-android29",
+          "-std=c11",
+          "-O2",
+          "-fPIE",
+          "-pie",
+          "-pthread",
+          "-D_GNU_SOURCE",
+          "-Wall",
+          "-Wextra",
+          "-Werror",
+          "-Wconversion",
+          "-Wshadow",
+          "-IE:\\project\\Sucrune\\native",
+          "-DSUCRUNE_BROKER_ACCELERATION",
+          "-ffunction-sections",
+          "-fdata-sections",
+          "-Wl,--gc-sections",
+          "-DSUCRUNE_BROKER_SCHEDULER_AUTO",
+          "E:\\project\\Sucrune\\native\\tests\\broker\\channel_test.c",
+          "E:\\project\\Sucrune\\native\\broker_channel.c",
+          "E:\\project\\Sucrune\\native\\broker_transport.c",
+          "E:\\project\\Sucrune\\native\\broker_scheduler.c",
+          "E:\\project\\Sucrune\\native\\network_broker.c",
+          "E:\\project\\Sucrune\\native\\guest_sockets.c",
+          "-o",
+          "E:\\project\\some-idea\\.tmp\\broker-dual-checks-20261204\\build\\channel-test-arm64.partial"
+        ],
+        "features": {
+          "shared_channel": true,
+          "scheduler_auto": true,
+          "affinity": false
+        }
+      },
+      {
+        "binary": "E:\\project\\some-idea\\.tmp\\broker-dual-checks-20261204\\build\\scheduler-test-arm64",
+        "binary_sha256": "a17226a897a81fff2a4bcb78503b33815173f11cf18c29789bf083254fae66b4",
+        "argv": [],
+        "sources": [
+          "native/tests/broker/scheduler_test.c"
+        ],
+        "compile_command": [
+          "E:\\project\\DSHA\\.tmp\\codex\\toolchains\\android-sdk\\ndk\\26.3.11579264\\toolchains\\llvm\\prebuilt\\windows-x86_64\\bin\\clang.exe",
+          "--target=aarch64-linux-android29",
+          "-std=c11",
+          "-O2",
+          "-fPIE",
+          "-pie",
+          "-pthread",
+          "-D_GNU_SOURCE",
+          "-Wall",
+          "-Wextra",
+          "-Werror",
+          "-Wconversion",
+          "-Wshadow",
+          "-IE:\\project\\Sucrune\\native",
+          "E:\\project\\Sucrune\\native\\tests\\broker\\scheduler_test.c",
+          "-o",
+          "E:\\project\\some-idea\\.tmp\\broker-dual-checks-20261204\\build\\scheduler-test-arm64.partial"
+        ]
+      },
+      {
+        "binary": "E:\\project\\some-idea\\.tmp\\broker-dual-checks-20261204\\build\\scheduler-real-arm64",
+        "binary_sha256": "73069a369f625315dac0cdd4a219a067d78a545f39bb09661de69fa8403950e6",
+        "argv": [],
+        "sources": [
+          "native/tests/broker/scheduler_real.c",
+          "native/broker_scheduler.c"
+        ],
+        "compile_command": [
+          "E:\\project\\DSHA\\.tmp\\codex\\toolchains\\android-sdk\\ndk\\26.3.11579264\\toolchains\\llvm\\prebuilt\\windows-x86_64\\bin\\clang.exe",
+          "--target=aarch64-linux-android29",
+          "-std=c11",
+          "-O2",
+          "-fPIE",
+          "-pie",
+          "-pthread",
+          "-D_GNU_SOURCE",
+          "-Wall",
+          "-Wextra",
+          "-Werror",
+          "-Wconversion",
+          "-Wshadow",
+          "-IE:\\project\\Sucrune\\native",
+          "E:\\project\\Sucrune\\native\\tests\\broker\\scheduler_real.c",
+          "E:\\project\\Sucrune\\native\\broker_scheduler.c",
+          "-o",
+          "E:\\project\\some-idea\\.tmp\\broker-dual-checks-20261204\\build\\scheduler-real-arm64.partial"
+        ]
+      }
+    ],
+    "source_sha256": {
+      "native/broker_channel.c": "2b1863ca3c05ec1272e61464cce9d58dcb47598f35c09e7fd015fefdabfb277f",
+      "native/broker_channel.h": "ae9266b734eb7cd00fc104d47090830cb47e455a6b63465af26844e05dbc3f35",
+      "native/broker_scheduler.c": "c9ae0f74a5e00c79ec576334c65ab1687d3761a4a91eff6490d96b43d0b81e97",
+      "native/broker_scheduler.h": "b64ba0c7f804e4fb6faac0ac64f15dd318ad9115e236aa9a7daf4d897e6e4e42",
+      "native/broker_transport.c": "4cc59cabf794f4e4b07c21e81f4aea9665272c88f356d91ffb6d3c0887eb55ce",
+      "native/broker_transport.h": "91e296005ee069fd4d26370bb81f4b54545be0ffa6c8ec4686f991a6835aaf00",
+      "native/dns_proxy.c": "558c755b1b3a1b3169042a0f3bcd275f160a239f5ab3e901c6e847c443a9eb24",
+      "native/dns_proxy.h": "a47790344502d4ff89b5098fd5d0e12ab0bae7b7096d5caa8e12cc8d224fa342",
+      "native/elf_loader.h": "45edea1c611d4130105809a0fbd959d65ee32010f69dcda57312b5ed654a06e4",
+      "native/elf_probe.h": "5f2761ca78b98cefe14ad86fc439e6db1031de91580222dc06adfae28e278865",
+      "native/guest_abi.h": "849a1389ebfb6047b0eef8249909bbaf51369ea621c4f8f40c63d7a19ba19883",
+      "native/guest_context.h": "a5f98e28905b76c12a69af70a339d4a32bbe713d5bbd890aa58f7d2d3a99fc49",
+      "native/guest_devices.h": "7688d0da122ac2ceb254fc9d1a1cab3967a2ca3d4babb2688ec24c2c42c36cb7",
+      "native/guest_directory.h": "b8da93028eb6624c346a7cfc9ebeb03af7b08d80f1dbd7bd7e203dbaa88db2f1",
+      "native/guest_directory_jni.inc": "5f157910a985ebc41ff8ac5123cc9af485e6e2d350c845d3ccb1faddbecdb550",
+      "native/guest_exec.h": "aaa738da3424fb2d1079ed200c556ef9edfa0c19a224a147a17567fbe4bd8169",
+      "native/guest_exec_receive.h": "2b62b8d54dda47ec353cfca388140e78d24bf984fb6b1cf14a5d6d8ea73ce639",
+      "native/guest_fault.h": "c47b282e600227ec1f7f4c0ff6896ef7a0fa355a16d1fb1a6c14dd4c5783ed47",
+      "native/guest_fds.c": "1f9ec1e1b5ef6b45c157de83c6e0943d2feb5b9db5a153f52b63bd0b9b3cbc3c",
+      "native/guest_fds.h": "d39ff901a6d2d78dac0db5fbd2e389372e8432dfb3735fe5cbae3ef2f2deeeaa",
+      "native/guest_fork_arena.h": "56cc88709a3f4fb0ce3a968875cb5f4049b0849fd170821871c2dc972c71105c",
+      "native/guest_fork_child.h": "fa797c14bc6a9c49e62631cb430a3f5ca81e3f91415d54e7b20f5a8b584fba7d",
+      "native/guest_fork_network.h": "b62d2ead0c496a2d3f338efeb5faea850e357302ce58ed50ffe29d4f519aab55",
+      "native/guest_gates.h": "475c0842e3ca4002e93603c55443bf08ecf075e5ec7fb05cd2324e475867aae9",
+      "native/guest_landlock.c": "2c03e413f6e4e6b887b8d44c92e9e349165ce52c72c5e50bad8a7cbe532a3c1b",
+      "native/guest_landlock.h": "641579103f0c7bd75556a2d6e34094751bb73ae06115b083c061560a300cb931",
+      "native/guest_landlock_decode.h": "bfbb3f9382ce0b88dcf171039e992e3775781811b8c1fdf83f7e13430f54817e",
+      "native/guest_limits.h": "b15be8ed416b0bb14abf4d1a34ed0521fe72973f112f14d7e10f89752f2ce7c2",
+      "native/guest_local_io.h": "7cc004269325c18c1b2f686b13c3a1bf8bf8cbdf2176d4ee66e6ebdef62cf132",
+      "native/guest_memory.h": "84a28a1645945276648fa1ad93455013b8e190fa3224d04d500e1c16a4f26cb7",
+      "native/guest_network.h": "c2b94d59454b94d70e289eed53ec68ba5134317ce093e0694a962268a2e04253",
+      "native/guest_proc.h": "524eedb8f4ec29eb371beb9a79ba1c61fcac04a251ab904d7ece6f11a0237c4d",
+      "native/guest_processes.h": "d32604cc3fdb425e6a71797b51307384056eba977c5f76afd057201b756e0c5d",
+      "native/guest_shebang.h": "0372201154bc534d13d930ca3bc5be028047b92788146e40dc8cf99a9e21cbe5",
+      "native/guest_signals.h": "9777e0f2ba007ae5ca90dc2aa7aeb3e9de143e6a1fbc513438df3ea5ab39cc4c",
+      "native/guest_sockets.c": "6bb1aa705a924293748ca1952b9cb7366baead8082bbd06fc17f5b39a90e5900",
+      "native/guest_sockets.h": "9b44051b77ba051a33567bebfbce18fafe64b10ba8ee6f934545eceb872bc605",
+      "native/guest_space.h": "ba101dcf71bfde075909e1d63614d0a31f8665903a3fc246d35846209ce67c42",
+      "native/guest_threads.h": "34bf1a2fd8c0c1b2b3616978a17a2d64d0a0fd929c26d91493a13268c5617595",
+      "native/linux_elf.h": "cd8fe54a28c9bd311ffdf29555f57f9215ff67b4ff8903c8ffe4ad7bea2e9460",
+      "native/linux_runner.h": "8e3e6a16a1e072b590698b5591cd68243d5d470e89698e8b9ad612a9c3c7551d",
+      "native/network_broker.c": "9330fcca0ed1e26bef405b2faec6ed84cf1a91fa89122cea366822659aae6486",
+      "native/network_broker.h": "c08987307b4be5f70c8623e2866ac39b74ab1d9e44f6769520fda44e27f254fe",
+      "native/network_probe.h": "4f5842c8e0506ce5ae654359d8adbedf8cdd67b14c6fee646e8e1a678ab723a0",
+      "native/network_proc.inc": "273bc25018d5ac6b2d3f58a3f15d660ddd54813f6c10846dc5a5089e3dc4b5a3",
+      "native/pathwalk_fast.c": "bf6dde6e362559593d17f09f6ea8426d0256645b94ab576cf6528ab13d4a60d9",
+      "native/pathwalk_fast.h": "4b63d574554ff6caca129b76db7a9bfd7d2716b49ee8e0be65907396c7ef10e0",
+      "native/probe.h": "70722f1cb50025cf3b833bc24f45eb2ca4cfaeba6e3d408a3537b54396e12d47",
+      "native/process_probe.h": "8ab54eb838cb1ce2f30aada139b8e5d5023cacc7a23180b79b6f77bba98129c9",
+      "native/program_catalog.h": "ae8f7f9f000b0bcd4a320779904e2890eb2eb9394c96a479b7bbfe6350baa6f8",
+      "native/project_scope.h": "c17169041e99abd5373ee9d8fbe82de0588decadf2c1f1e3b1094526cdb888ab",
+      "native/pty_broker.c": "62bacfb9dc39025ca07af543a611fc96027114f6161aace0bfb7dc1fec6e853a",
+      "native/pty_broker.h": "108e22b07aead044be1dc40d279ea96b86fe28609da62f70d0ee0167922af5f8",
+      "native/pty_child.h": "bbc19081ef808cc3182ee9c89198d27d5a659331186c914713a226b3c6d6f5c8",
+      "native/pty_runtime.c": "75d3b0ce9d36a522ed3b97b16cb0d1cc7e9ff3267a6efd975c68acf33d288b65",
+      "native/pty_runtime.h": "5f0c383fe3bd245376200b075d4658124393e3e91e63e6d506e5a9ee9dcd9507",
+      "native/pty_session.h": "76a9a5223bbb6f0b038e9328d661ac7697cb681e7f9402b1c52af145735d6add",
+      "native/shell_runtime.h": "7dcb5d00281e83eb7c44066277d53d0f8d505204696d5ef76c6317cb1307df5e",
+      "native/tests/broker/channel_test.c": "7f61811d0ff8557d9814b356c65e7fe52a928bdeb41f3cc9345b1a0878aa2565",
+      "native/tests/broker/leaf_stat_test.c": "a29df88f684e773094cfd300ab07aa71b1da180b6c33d513d6ce95aae7fa5b6e",
+      "native/tests/broker/scheduler_real.c": "56ccf110f39f32335be5175fd80bddc7325351ca474cf7ed693caa093235a4ce",
+      "native/tests/broker/scheduler_test.c": "e3cc07fbefeef4ed5ba3890a2be2795f05c5fa39031cfe94785be01f7a47e0eb",
+      "native/trusted_exec_image.h": "f9e05a482898dabf173b0242ae64f2ade4ce3e46d07c9917a5eb5dfce8d48ca4",
+      "native/workspace_base.inc": "568b8f19df07dba81ad540a7baf3355c14a07af15ed6f6168ba450f1ea16533a",
+      "native/workspace_bind.inc": "2b01418e5346401dee1f5abe6314c21c3fb5a8fd85e6d8ee66c4244f1e56273c",
+      "native/workspace_broker.c": "66b94b357492d875d1723ab3d2c6c0673f0ec158b7ee5bf0cf89c7983b7d50c4",
+      "native/workspace_broker.h": "c72235e5d34e130eb5f957f2c3d3a35cfa8c0a69720e2c49c9bd0126ebdb2d28",
+      "native/workspace_dir_rename_jni.inc": "99bc8a61a243c3ee5030ed199d6108affef45ec7771b56102241582a29cb0360",
+      "native/workspace_links.c": "ae6ff47f1ed4d0ee679457ce86b8558aef4e7559381f689cc35463f2aeea3190",
+      "native/workspace_links.h": "65f4cb02a6142f94a49f6f1eb3008b96ed270be2f432ed935192599697df7003",
+      "native/workspace_links_recover.c": "674704ce667d497cc0488a6dc3a7d8c1869fcbf307f8c0bbaf03302c0b305f71",
+      "native/workspace_links_recover.h": "6aaec38365f791d566cd07df2afeb738f4c03b9e7c29adbd8fa6daa95e458393",
+      "native/workspace_locks.c": "0a27e5507ecdb610c946d809ea3c9eb589de6bc8fb6c83810d874ce978519cc2",
+      "native/workspace_locks.h": "a47759869994410753636b4bf82626b530953860a1e2ee8a63b627bcc9352298",
+      "native/workspace_mount.inc": "5fd8d99f0673c760a66dc023f7bcefa696767c6e879d8836c0216fc600e560c8",
+      "scripts/build-broker-checks.py": "86f299f4b1f525fc9409296b3ea6ea640637c3705ef870afe145a8bf03899546"
+    },
+    "scope": "Native filesystem/protocol/scheduler checks. Shell UID results do not establish App/isolated UID admission or Linux guest compatibility."
+  },
+  "driver_sha256": "4e0db83a1649e3a3036b4991b48e96bbb3f9914ccc8f5aa0a8c2af47387fa410",
+  "matching_sources_and_flags": true,
+  "device": {
+    "model": "PKR110",
+    "sdk": "35",
+    "abi": "arm64-v8a",
+    "uid": 2000
+  },
+  "owned_device_directory": "/data/local/tmp/sucrune-broker-dual-CW1J8orX",
+  "sources_unchanged_after_execution": true,
+  "finished_utc": "2026-12-03T19:21:29.289025+00:00",
+  "final_build_verification": {
+    "build_receipt_sha256": "053244cd8c134c96ac453c2dcc4be3c2abfc9cb6396faa7942a5d47412b1194b",
+    "sources_unchanged_during_build": true,
+    "only_changed_input_since_device_runs": [
+      "scripts/build-broker-checks.py"
+    ],
+    "final_build_script_sha256": "990a3bdebbac1cbbd9b6b7b18f26a6be67ed08360bc03150211b0b02a091b05c",
+    "all_five_binary_hashes_unchanged": {
+      "leaf-stat-test-arm64": "ca26b219a3a5eb8d15dc24a41e7734aa1df6f6856320d967117ce59882e379b0",
+      "channel-blocking-test-arm64": "7d5ffa044ea95c75d846ee27724ed62c8b2752127562774aba56f2925685682d",
+      "channel-test-arm64": "f23f3d7593ae90171b41e1b1ad54d59edf0bf89404747c736f8a6170f0dc2389",
+      "scheduler-test-arm64": "a17226a897a81fff2a4bcb78503b33815173f11cf18c29789bf083254fae66b4",
+      "scheduler-real-arm64": "73069a369f625315dac0cdd4a219a067d78a545f39bb09661de69fa8403950e6"
+    },
+    "note": "After device execution, the build script gained a before/after input hash guard. All five executables rebuilt byte-identically. The six device runs exercised these exact channel binaries; they were not rerun for this build-receipt-only change."
+  },
+  "summary": {
+    "off": {
+      "runs": 3,
+      "checks_per_run": 3283,
+      "bursts": [
+        0,
+        0,
+        0
+      ]
+    },
+    "auto": {
+      "runs": 3,
+      "checks_per_run": 3249,
+      "bursts": [
+        894,
+        361,
+        1326
+      ]
+    },
+    "cases_per_run": 4,
+    "endpoints_per_run": 17,
+    "runtime_implementation_changed": false,
+    "apk_installed_or_restarted": false,
+    "limits": [
+      "Shell UID 2000; same-process native broker/client threads",
+      "Reconnect models protocol setup; it does not execute a real fork/exec",
+      "Peer-close case is not full App cancellation",
+      "No startup performance or App/isolated-worker admission claim"
+    ]
+  }
+}

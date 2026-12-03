@@ -81,6 +81,12 @@ if(WIN32)
     return()
 endif()
 
+# Real socket tests are Linux-only; Windows continues to run portable models.
+add_executable(sucrune_guest_sockets_tests guest_sockets.c guest_sockets_tests.c)
+sucrune_host_target(sucrune_guest_sockets_tests)
+add_test(NAME guest_socket_kernel COMMAND sucrune_guest_sockets_tests)
+set_tests_properties(guest_socket_kernel PROPERTIES TIMEOUT 30 LABELS "linux;kernel;sockets")
+
 add_executable(sucrune_guest_local_io_tests guest_local_io.c guest_fds.c guest_local_io_tests.c)
 sucrune_host_target(sucrune_guest_local_io_tests)
 target_link_libraries(sucrune_guest_local_io_tests PRIVATE Threads::Threads)

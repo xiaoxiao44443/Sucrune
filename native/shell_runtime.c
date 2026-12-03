@@ -1583,8 +1583,16 @@ static int64_t guest_call(struct shell_state *s, int operation, uint64_t *args) 
             if (!s->linux_mode) return -ENOSYS;
             struct sucrune_fd_resource *resource = sucrune_fds_get(&s->descriptors, args[0]);
             if (resource == NULL) return -EBADF;
-            if (!sucrune_guest_network_contains(&s->network, resource->handle) || resource->kind != SUCRUNE_FD_LOCAL)
-                return -ENOTSOCK;
+            if (resource->kind != SUCRUNE_FD_LOCAL) return -ENOTSOCK;
+            if (!sucrune_guest_network_contains(&s->network, resource->handle)) {
+                if (operation != 210) return -ENOTSOCK;
+                struct local_call_context call = {.state = s};
+                struct sucrune_local_io io = local_io(&call);
+                (void)pthread_mutex_unlock(&s->state_lock);
+                int result = sucrune_socket_shutdown(&io, (int32_t)args[0], (int)args[1]);
+                (void)pthread_mutex_lock(&s->state_lock);
+                return result;
+            }
             size_t unused = 0;
             if (operation == 200 || operation == 203) {
                 if (args[2] > SUCRUNE_SOCKET_ADDRESS_LIMIT) return -EINVAL;
@@ -3529,7 +3537,7 @@ int sucrune_program_run(int broker, const char *program, size_t argc, const char
     for (size_t i = 0; i < argc; i++) arguments[i + 1U] = argv[i];
     return run_guest(broker, selected, argc + 1U, arguments, envc, envp, cwd, output, error_output, report, capacity, input);
 }
-int sucrune_linux_run(int broker, const char *path, size_t argc, const char *const *argv,
+static int linux_run_impl(int broker, const char *path, size_t argc, const char *const *argv,
         size_t envc, const char *const *envp, const char *cwd, int output, int error_output, char *report, size_t capacity, int input) {
     if (sucrune_linux_exec_state()!=NULL) {
         const struct sucrune_program child={.id="linux",.name="Project Linux executable",.version="",.path=path,.static_program=2};
@@ -3544,6 +3552,16 @@ int sucrune_linux_run(int broker, const char *path, size_t argc, const char *con
     for (size_t i = 0; i < argc; i++) arguments[i + 1U] = argv[i];
     return run_guest(broker, &program, argc + 1U, arguments, envc, envp, cwd, output, error_output, report, capacity, input);
 }
+int sucrune_linux_run(int broker,const char *path,size_t argc,const char *const *argv,
+        size_t envc,const char *const *envp,const char *cwd,int output,int error_output,char *report,size_t capacity,int input) {
+    int trace=-1;
+    for(size_t i=0;envp && i<envc;i++)if(envp[i] && !strcmp(envp[i],"SUCRUNE_TRACE_SYSCALLS=1"))trace=error_output;
+    int error=sucrune_broker_client_start(broker,trace);
+    if(error){if(input>=0)close(input);(void)snprintf(report,capacity,"{\"schema_version\":1,\"kind\":\"linux\",\"status\":\"failed\",\"stage\":\"broker-channel\"}");return 1;}
+    int result=linux_run_impl(broker,path,argc,argv,envc,envp,cwd,output,error_output,report,capacity,input);
+    sucrune_broker_client_stop(broker);return result;
+}
+
 #else
 int sucrune_shell_run(int broker, const char *script, const char *cwd, int output, int error_output, char *report, size_t capacity) {
     (void)broker; (void)script; (void)cwd; (void)output; (void)error_output;

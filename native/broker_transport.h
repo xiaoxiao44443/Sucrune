@@ -29,4 +29,14 @@ int sucrune_broker_receive_response(int fd, uint32_t operation,
  * exchange poisons the channel: do not resume another request after failure. */
 int sucrune_broker_exchange(int fd, const struct sucrune_request *request,
     struct sucrune_response *response, int *received_fd, int timeout_ms);
+/* Trusted lifecycle: register before traffic, detach before socket close. Raw
+ * fork children deliberately retain the ordinary socket-only transport. */
+int sucrune_broker_client_start(int fd,int trace_fd);
+void sucrune_broker_client_stop(int fd);
+void sucrune_broker_server_start(int fd);
+void sucrune_broker_server_stop(int fd);
+int sucrune_broker_server_control(int fd,const struct sucrune_request *request,struct sucrune_response *response,int *right);
+int sucrune_broker_external_wait_begin(int fd);
+void sucrune_broker_external_wait_end(int fd);
+void sucrune_broker_scheduler_fork(int fd,int resume);
 #endif

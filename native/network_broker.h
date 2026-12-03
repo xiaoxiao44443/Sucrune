@@ -104,6 +104,7 @@ int sucrune_network_fork_snapshot(struct sucrune_network_broker *child,const str
     const struct sucrune_request *request, struct sucrune_response *response);
 /* Blocks until the control channel is ready. While echo sockets exist,
  * opportunistically forwards real kernel replies to their data channels. */
+int sucrune_network_wait_control_ready(struct sucrune_network_broker *network,int control_fd,int shared_ready);
 int sucrune_network_wait_control(struct sucrune_network_broker *network, int control_fd);
 /* Serialized manager dispatcher. other_resources counts open file resources;
  * files share the selected total budget, with at most 64 network slots. send_fd borrows a canonical FD

@@ -1,0 +1,489 @@
+{
+  "schema": 1,
+  "status": "probe-and-sugar-candidate-validated-with-known-baseline-limitations",
+  "date": "2026-12-03",
+  "selected_defaults": {
+    "SUCRUNE_BROKER_ACCELERATION": "ON",
+    "SUCRUNE_BROKER_SCHEDULER_AUTO": "ON",
+    "SUCRUNE_BROKER_AFFINITY": "OFF"
+  },
+  "android_openat2": "compile-time disabled; no probe or SIGSYS recovery",
+  "official_final_defaults_build": {
+    "exitCode": 0,
+    "elapsedSeconds": 31.21900000000096,
+    "officialBuildScript": true
+  },
+  "app_correctness": {
+    "baseline-linux": {
+      "passed": 45,
+      "failed": 1,
+      "failures": [
+        "linux_node_owned_proc_stat"
+      ]
+    },
+    "candidate-appsafe-linux": {
+      "passed": 49,
+      "failed": 1,
+      "failures": [
+        "linux_node_owned_proc_stat"
+      ],
+      "added_passed": [
+        "linux_guest_fork_node_exec_snapshots",
+        "linux_runtime_channel_activation",
+        "linux_runtime_integration_fs_edges",
+        "linux_runtime_integration_sessions"
+      ]
+    },
+    "candidate-appsafe-shared": {
+      "passed": 1,
+      "failed": 0,
+      "derived_from_raw_stream": true,
+      "original_receipt_parser_error": true,
+      "raw_receipt_preserved": true,
+      "scope": "atomic updates, two isolated projects, immutable scopes, nested recovery, source lifetime"
+    },
+    "candidate-appsafe-resident": {
+      "passed": 1,
+      "failed": 0,
+      "http_interval_ms": 31007,
+      "fd_peak": 145,
+      "fd_limit": 1024,
+      "syscalls": 1001380
+    },
+    "sugar-baseline-v4": {
+      "status": "passed",
+      "receipt": {
+        "kind": "sugar-workspace-runtime-acceptance",
+        "ok": true,
+        "checks": 37,
+        "workspaces": 2,
+        "fixtureRemoved": true,
+        "cancelSignal": "SIGKILL",
+        "routes": [
+          "plugin-fs-sync",
+          "plugin-fs-async",
+          "project-process",
+          "glob",
+          "opendir",
+          "read-only",
+          "workspace-bound-fd",
+          "process-cancel-reuse"
+        ]
+      },
+      "resident_survived": true,
+      "owned_workspace_registry_unchanged": true,
+      "application_uid": 10427
+    },
+    "sugar-candidate": {
+      "status": "passed",
+      "receipt": {
+        "kind": "sugar-workspace-runtime-acceptance",
+        "ok": true,
+        "checks": 37,
+        "workspaces": 2,
+        "fixtureRemoved": true,
+        "cancelSignal": "SIGKILL",
+        "routes": [
+          "plugin-fs-sync",
+          "plugin-fs-async",
+          "project-process",
+          "glob",
+          "opendir",
+          "read-only",
+          "workspace-bound-fd",
+          "process-cancel-reuse"
+        ]
+      },
+      "application_uid": 10427,
+      "fixture_exit_code": 0,
+      "fixture_stderr_chars": 0,
+      "resident_survived": true,
+      "owned_workspace_registry_unchanged": true,
+      "readiness": {
+        "schema": 1,
+        "ok": true,
+        "workspaceServicesReady": true,
+        "directoryReachable": true,
+        "composerPresent": true,
+        "moduleLoader": true,
+        "hidden": false,
+        "page": {
+          "pid": 20804,
+          "origin": "http://127.0.0.1:40507",
+          "title": "DeepSeek Harness"
+        }
+      },
+      "apk_sha256": "d159da181aaa46f942f8f3e7e4c51ddbf5ce492d84599da5e85685ba4d830f70",
+      "arm64_native_libraries_match_tested_A": true
+    }
+  },
+  "affinity": {
+    "order": [
+      "A1",
+      "B1",
+      "B2",
+      "A2"
+    ],
+    "warmups": 4,
+    "timed": 12,
+    "fixture_sha256": "8abd9008bd06d1cdb312399879fd5fb04c4eec288a16fd30d32ca6966134c5d8",
+    "groups": {
+      "A": {
+        "affinity": "off",
+        "native": {
+          "n": 6,
+          "median_ms": 602.5,
+          "min_ms": 563,
+          "max_ms": 633,
+          "values_ms": [
+            563,
+            596,
+            622,
+            598,
+            607,
+            633
+          ]
+        },
+        "completed": {
+          "n": 6,
+          "median_ms": 675.0,
+          "min_ms": 640,
+          "max_ms": 703,
+          "values_ms": [
+            640,
+            671,
+            694,
+            664,
+            679,
+            703
+          ]
+        }
+      },
+      "B": {
+        "affinity": "on",
+        "native": {
+          "n": 6,
+          "median_ms": 613.5,
+          "min_ms": 569,
+          "max_ms": 645,
+          "values_ms": [
+            569,
+            631,
+            612,
+            595,
+            615,
+            645
+          ]
+        },
+        "completed": {
+          "n": 6,
+          "median_ms": 692.5,
+          "min_ms": 643,
+          "max_ms": 710,
+          "values_ms": [
+            643,
+            708,
+            684,
+            674,
+            701,
+            710
+          ]
+        }
+      }
+    },
+    "blocks": [
+      {
+        "block": "A1",
+        "affinity": "off",
+        "native": {
+          "n": 3,
+          "median_ms": 596,
+          "min_ms": 563,
+          "max_ms": 622,
+          "values_ms": [
+            563,
+            596,
+            622
+          ]
+        },
+        "completed": {
+          "n": 3,
+          "median_ms": 671,
+          "min_ms": 640,
+          "max_ms": 694,
+          "values_ms": [
+            640,
+            671,
+            694
+          ]
+        },
+        "warmup_native_ms": 559,
+        "shared_active_and_used": true,
+        "main_cpus": "0-7",
+        "group_tasks": []
+      },
+      {
+        "block": "B1",
+        "affinity": "on",
+        "native": {
+          "n": 3,
+          "median_ms": 612,
+          "min_ms": 569,
+          "max_ms": 631,
+          "values_ms": [
+            569,
+            631,
+            612
+          ]
+        },
+        "completed": {
+          "n": 3,
+          "median_ms": 684,
+          "min_ms": 643,
+          "max_ms": 708,
+          "values_ms": [
+            643,
+            708,
+            684
+          ]
+        },
+        "warmup_native_ms": 561,
+        "shared_active_and_used": true,
+        "main_cpus": "0-7",
+        "group_tasks": [
+          {
+            "tid": 16121,
+            "cpus": "0,2,4,6",
+            "stable_three_samples": true,
+            "absent_before_after": true
+          }
+        ]
+      },
+      {
+        "block": "B2",
+        "affinity": "on",
+        "native": {
+          "n": 3,
+          "median_ms": 615,
+          "min_ms": 595,
+          "max_ms": 645,
+          "values_ms": [
+            595,
+            615,
+            645
+          ]
+        },
+        "completed": {
+          "n": 3,
+          "median_ms": 701,
+          "min_ms": 674,
+          "max_ms": 710,
+          "values_ms": [
+            674,
+            701,
+            710
+          ]
+        },
+        "warmup_native_ms": 594,
+        "shared_active_and_used": true,
+        "main_cpus": "0-7",
+        "group_tasks": [
+          {
+            "tid": 16565,
+            "cpus": "0,2,4,6",
+            "stable_three_samples": true,
+            "absent_before_after": true
+          }
+        ]
+      },
+      {
+        "block": "A2",
+        "affinity": "off",
+        "native": {
+          "n": 3,
+          "median_ms": 607,
+          "min_ms": 598,
+          "max_ms": 633,
+          "values_ms": [
+            598,
+            607,
+            633
+          ]
+        },
+        "completed": {
+          "n": 3,
+          "median_ms": 679,
+          "min_ms": 664,
+          "max_ms": 703,
+          "values_ms": [
+            664,
+            679,
+            703
+          ]
+        },
+        "warmup_native_ms": 564,
+        "shared_active_and_used": true,
+        "main_cpus": "0-7",
+        "group_tasks": []
+      }
+    ],
+    "native_B_vs_A_percent": 1.8257261410788317,
+    "completed_B_vs_A_percent": 2.592592592592591,
+    "selection": "OFF; this small device-specific comparison establishes no benefit from manager affinity",
+    "all_rows_validated_against_raw_stdout": true,
+    "all_16_rows_four_cleanup_flags": true
+  },
+  "known_baseline_signal_limit": {
+    "schema": 1,
+    "observed": "baseline-v3",
+    "evidence": "device/sugar-baseline-v3/stdout.log",
+    "successfulBeforeFailure": [
+      "two real registered workspaces",
+      "sync and async FS",
+      "1MiB+17 binary roundtrip",
+      "stat/fstat and FD close",
+      "opendir",
+      "glob",
+      "read-only rejection",
+      "real project child spawn/exit/close",
+      "cross-workspace FD rejection"
+    ],
+    "failure": {
+      "phase": "cancel-child-error",
+      "elapsedMs": 4245,
+      "code": "ENOTSUP",
+      "requestedSignal": "SIGTERM",
+      "defaultTimeoutMs": 700,
+      "interpretation": "Consistent with guest_processes.c direct-child path without scope bus rejecting signals except 0/SIGKILL/SIGCONT; scope bus path separately supports SIGTERM."
+    },
+    "nonExit": {
+      "phase": "fixture-failed",
+      "elapsedMs": 4514,
+      "reason": "The timeout signal failed; fixture rejected on ChildProcess error before close, leaving its owned live child/stdio. Both workspace cleanup and file transport close did finish.",
+      "sourceReferences": [
+        "native/guest_processes.c:482-498",
+        "native/project_scope.c:169",
+        "app/src/main/assets/guest/plugin-process.cjs:38-40"
+      ]
+    },
+    "revisedFixture": {
+      "timeoutMs": 5000,
+      "killSignal": "SIGKILL",
+      "requiresRemoteReadyMarker": true,
+      "requiresCloseSignal": "SIGKILL",
+      "waitCloseEvenAfterSignalError": true,
+      "requiresNoActiveProcessWrap": true,
+      "forceProcessExit": false,
+      "productionChanged": false
+    },
+    "apkSha256": "3bcccff863515f4d36ee9732657ad513287bd34b5391438d2d8f4fabc86aba93"
+  },
+  "limitations": [
+    "One Android 15/API35 ARM64 phone, six timed samples per configuration; descriptive, not statistical significance or cross-device evidence.",
+    "Warm workload: identical Node sessions fixture, not DSH startup and not isolated filesystem syscall time.",
+    "Primary is native runtime elapsed milliseconds; secondary includes RuntimeClient start/supervision/cleanup. APK install, import, ADB and separate mask diagnostic excluded.",
+    "Both A and B have acceleration ON and AUTO ON. This experiment only compares affinity; it does not measure acceleration or AUTO versus the old socket runtime.",
+    "A1/A2 observed no subgroup; B1/B2 observed new stable App-owned subgroup tasks absent after execution, not exact broker TID provenance or guest-mask/thermal proof.",
+    "Existing proc EACCES-vs-ENOENT failure preserved; no claim of all Linux checks passing.",
+    "Initial App seccomp SIGSYS/openat2 failure retained. Successful Shell openat2 measurements do not transfer to App UID.",
+    "Baseline fixture default SIGTERM failed on ordinary control execution without scope bus. Scope-bus project execution supports SIGTERM; final baseline/candidate fixtures use explicit SIGKILL and verify close/reuse. No new signal support is claimed.",
+    "No model calls or DSH cold-start comparison. Sugar acceptance validates actual workspace routes and resident survival, not startup speed or every possible task."
+  ],
+  "source_files": [
+    {
+      "path": "device\\perf-A1\\stdout.log",
+      "sha256": "fe5b8a34476ab4bb1caee2c8c5e0882b831a425dee40f53a202475ba74b9ce01"
+    },
+    {
+      "path": "device\\perf-A1\\receipt.json",
+      "sha256": "124c2a082ee7841a6c4c9f825a1acb49675bee57a813a4b4494b1a52c8f08fca"
+    },
+    {
+      "path": "device\\perf-B1\\stdout.log",
+      "sha256": "d971677f20d9827bdc84f015befa6d52398cfa60510343f93a96b0a3f48a9bd7"
+    },
+    {
+      "path": "device\\perf-B1\\receipt.json",
+      "sha256": "4c3e665eff30cb2de4247a496665a67b4dab3857b60365becfe38ebcaf4acf92"
+    },
+    {
+      "path": "device\\perf-B2\\stdout.log",
+      "sha256": "b0fccfdf6e79512a89de0dc75e0fe019ced1a1af4459c112a4f4991033c54f92"
+    },
+    {
+      "path": "device\\perf-B2\\receipt.json",
+      "sha256": "f994cf0a66188245b21d76073f57cf652d20a8f7a19f1fce081dfb21d37ede1f"
+    },
+    {
+      "path": "device\\perf-A2\\stdout.log",
+      "sha256": "b5560b992ce7d75164ab64789130aaa7a9144ace83b6384c25668744df508104"
+    },
+    {
+      "path": "device\\perf-A2\\receipt.json",
+      "sha256": "dbbdc4b397bed8f925c343dd613ffb2d8d454f01fa03b47ad6e5400ed98d766e"
+    },
+    {
+      "path": "device\\baseline-linux\\stdout.log",
+      "sha256": "6d509f5b74519cdad49202dba77f0163fd499c629574f7fa16e25057bf17c004"
+    },
+    {
+      "path": "device\\candidate-appsafe-linux\\stdout.log",
+      "sha256": "b8a151e04d3ff93dc69e748cb8eeac30c3cf41fc846110a23b728baf53c1f055"
+    },
+    {
+      "path": "device\\candidate-appsafe-shared\\stdout.log",
+      "sha256": "3dcfb0ed09a53b9167ca7591f951ecfb416a91611ae46d1aead5f817ea98c7be"
+    },
+    {
+      "path": "device\\candidate-appsafe-shared\\receipt.json",
+      "sha256": "49f17d6ebe106e2f58953deaf7add71251f901ecb10e7f6b6ba8cffd8dacd2f5"
+    },
+    {
+      "path": "device\\candidate-appsafe-resident\\stdout.log",
+      "sha256": "09207d6413e0bbdf8d4533dc38ff43b298f73c4990a068fc261f10c85bd1b6f4"
+    },
+    {
+      "path": "device\\sugar-baseline-v4\\stdout.log",
+      "sha256": "b69a272ee6edbeb250ce9c2a0c0b8349c437a67c8b782b6969f5eaabb537d40c"
+    },
+    {
+      "path": "device\\sugar-final\\stdout.log",
+      "sha256": "99b6a2bd35cd6b2866a5c7cf450e5e245586739a8379badf59b3b5c1e6560802"
+    },
+    {
+      "path": "device\\sugar-final\\receipt.json",
+      "sha256": "c69746f53233989b12cd04634ff5cf3f6ac9259b2a7fe0786a8458459a07ed3d"
+    },
+    {
+      "path": "device\\sugar-final-readiness.json",
+      "sha256": "212b6379a89b1f511f64c255bfc03a2b3e8e4f8c540e9f9022d11868b04ca9a0"
+    },
+    {
+      "path": "artifacts\\sugar-final\\manifest.json",
+      "sha256": "848392356c9bfcc3373ca48d34c491f0d8b766b7e2c231da69b6527c46acd1ca"
+    },
+    {
+      "path": "artifacts\\candidate-perf-a\\manifest.json",
+      "sha256": "b805a07e348d895a18af7b3f1d5cbcd5e271e62042871f91b281359157f357b4"
+    },
+    {
+      "path": "stage\\DSH-Sugar\\scripts\\runtime-acceptance\\baseline-signal-limit.json",
+      "sha256": "acd9514d40068040be7d1be07f03f87e1155441db723dc09eec816670cae3702"
+    },
+    {
+      "path": "stage\\Sucrune\\native\\CMakeLists.txt",
+      "sha256": "1712d457fba1ec87105456fda744aad12a14c2b5268ee9ee699205e8329e8c83"
+    },
+    {
+      "path": "builds\\final-defaults\\receipt.json",
+      "sha256": "584d92ad9d79d9bc10246fe9f95fead7ad26201f8060a0503245853c5358c3e9"
+    }
+  ],
+  "retention": {
+    "raw_device_logs_removed_after_verification": true,
+    "raw_file_count": 42,
+    "execution_history_preserved": true,
+    "test_workspaces_removed": true,
+    "device_scratch_directories_removed": 3
+  }
+}

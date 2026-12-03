@@ -152,6 +152,34 @@ int sucrune_socket_get_option(struct sucrune_local_io *io, int32_t guest_fd,
     return error;
 }
 
+int sucrune_socket_shutdown(struct sucrune_local_io *io, int32_t guest_fd, int how) {
+    if (io == NULL || io->ops.acquire_many == NULL || io->ops.release_many == NULL) return -EINVAL;
+    struct sucrune_local_pin pin = {.host_fd = -1};
+    int error = io->ops.acquire_many(io->context, &guest_fd, 1U, SUCRUNE_LOCAL_RETAINED_WAIT, &pin);
+    if (error != 0) return error < 0 ? error : -EIO;
+    if (pin.error != 0) error = pin.error == -ENOTSUP ? -ENOTSOCK : (pin.error < 0 ? pin.error : -EIO);
+    else if (pin.host_fd < 0) error = -EBADF;
+    else {
+        int domain = 0; socklen_t size = sizeof(domain);
+        if (getsockopt(pin.host_fd, SOL_SOCKET, SO_DOMAIN, &domain, &size) != 0) error = -errno;
+        else if (size != sizeof(domain)) error = -EIO;
+        else if (domain != AF_UNIX) error = -ENOTSOCK;
+        else {
+            struct sockaddr_un local = {0}, peer = {0};
+            socklen_t local_size = sizeof(local), peer_size = sizeof(peer);
+            if (getsockname(pin.host_fd, (struct sockaddr *)&local, &local_size) != 0 ||
+                getpeername(pin.host_fd, (struct sockaddr *)&peer, &peer_size) != 0) error = -errno;
+            else if (local_size != offsetof(struct sockaddr_un, sun_path) ||
+                     peer_size != offsetof(struct sockaddr_un, sun_path) ||
+                     local.sun_family != AF_UNIX || peer.sun_family != AF_UNIX) error = -ENOTSUP;
+            else if (how != SHUT_RD && how != SHUT_WR && how != SHUT_RDWR) error = -EINVAL;
+            else if (shutdown(pin.host_fd, how) != 0) error = -errno;
+        }
+    }
+    io->ops.release_many(io->context, SUCRUNE_LOCAL_RETAINED_WAIT, &pin, 1U);
+    return error;
+}
+
 static int socket_address_from_host(const struct sockaddr_storage *storage, socklen_t size,
                                     struct sucrune_socket_address *address) {
     if (size < sizeof(storage->ss_family) || size > sizeof(*storage)) return -EIO;
