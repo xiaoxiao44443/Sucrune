@@ -10,6 +10,7 @@
 #include <stdbool.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/mman.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
 #include <unistd.h>
@@ -24,11 +25,22 @@ static int sealed_image(int fd,struct stat *st) {
     return seals>=0 && (seals&all)==all && fstat(fd,st)==0 && S_ISREG(st->st_mode) &&
         st->st_size>=(off_t)sizeof(Elf64_Ehdr) && st->st_size<=SUCRUNE_LINUX_MAX_FILE;
 }
-int sucrune_exec_read_snapshot(int fd,void **bytes,size_t *size) {
-    *bytes=NULL; *size=0U;
+int sucrune_exec_read_snapshot(int fd,struct sucrune_image_bytes *image) {
+    if (image==NULL || image->storage!=SUCRUNE_IMAGE_EMPTY || image->data!=NULL || image->size!=0U) return EINVAL;
     struct stat st;
     if (!sealed_image(fd,&st)) return ENOEXEC;
     size_t length=(size_t)st.st_size;
+    /* The snapshot is immutable, unlike an ordinary project FD. This host-only
+     * read view is released before guest entry; it grants no executable pages. */
+    if (length>=SUCRUNE_EXEC_SNAPSHOT_MMAP_MIN) {
+        void *view=mmap(NULL,length,PROT_READ,MAP_PRIVATE,fd,0);
+        if (view!=MAP_FAILED) {
+            *image=(struct sucrune_image_bytes){view,length,SUCRUNE_IMAGE_HOST_MAPPING};
+            return 0;
+        }
+    }
+    /* Small snapshots and denied mappings retain the old bounded copy path
+     * and its errors; pread neither consumes nor reopens the file. */
     unsigned char *data=malloc(length);
     if (!data) return ENOMEM;
     size_t at=0;
@@ -38,7 +50,20 @@ int sucrune_exec_read_snapshot(int fd,void **bytes,size_t *size) {
         if (n<=0) { int error=n<0?errno:EIO; free(data); return error; }
         at+=(size_t)n;
     }
-    *bytes=data; *size=length; return 0;
+    *image=(struct sucrune_image_bytes){data,length,SUCRUNE_IMAGE_HEAP};
+    return 0;
+}
+int sucrune_exec_release_image(struct sucrune_image_bytes *image) {
+    if (image==NULL) return EINVAL;
+    if (image->storage==SUCRUNE_IMAGE_EMPTY)
+        return image->data==NULL && image->size==0U ? 0 : EINVAL;
+    if (image->data==NULL || image->size==0U) return EINVAL;
+    if (image->storage==SUCRUNE_IMAGE_HOST_MAPPING) {
+        if (munmap(image->data,image->size)!=0) return errno;
+    } else if (image->storage==SUCRUNE_IMAGE_HEAP) free(image->data);
+    else return EINVAL;
+    *image=(struct sucrune_image_bytes){0};
+    return 0;
 }
 static const char *take(const struct sucrune_guest_exec *p,size_t *offset,size_t limit) {
     if (*offset>=p->text_size) return NULL;

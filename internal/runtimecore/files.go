@@ -83,7 +83,8 @@ func (s *Service) fileCall(req request) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	unlock, err := lockWorkspace(paths.Workspace, req.Op == "file.write" || req.Op == "file.mkdir")
+	writing := req.Op == "file.write" || req.Op == "file.ensure"
+	unlock, err := lockWorkspace(paths.Workspace, writing || req.Op == "file.mkdir")
 	if err != nil {
 		return nil, err
 	}
@@ -91,7 +92,7 @@ func (s *Service) fileCall(req request) (any, error) {
 	if req.Op == "file.mkdir" {
 		return makeDirectories(paths.Workspace, virtual)
 	}
-	target, alias, err := inspectLeaf(paths.Workspace, virtual, req.Op == "file.write", req.Op == "file.read")
+	target, alias, err := inspectLeaf(paths.Workspace, virtual, writing, req.Op == "file.read")
 	if err != nil {
 		return nil, err
 	}
@@ -99,7 +100,7 @@ func (s *Service) fileCall(req request) (any, error) {
 		alias.body.Close()
 	}
 	switch req.Op {
-	case "file.write":
+	case "file.write", "file.ensure":
 		if virtual == "/" {
 			return nil, problem("invalid_arguments", "cannot write the workspace root as a file")
 		}
@@ -118,8 +119,14 @@ func (s *Service) fileCall(req request) (any, error) {
 		} else if err != nil && !errors.Is(err, os.ErrNotExist) {
 			return nil, err
 		}
+		if req.Op == "file.ensure" && alias == nil && unchangedWorkspaceFile(paths.Workspace, virtual, target, content) {
+			return map[string]any{"path": virtual, "size": len(content), "changed": false}, nil
+		}
 		if err := atomicWriteWorkspaceFile(target, content, alias); err != nil {
 			return nil, err
+		}
+		if req.Op == "file.ensure" {
+			return map[string]any{"path": virtual, "size": len(content), "changed": true}, nil
 		}
 		return map[string]any{"path": virtual, "size": len(content)}, nil
 	case "file.read":

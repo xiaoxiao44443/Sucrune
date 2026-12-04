@@ -148,6 +148,19 @@ func clipOutput(text string) string {
 }
 
 func validateObject(raw json.RawMessage) error {
+	if err := validateDecodedObject(raw); err != nil {
+		return err
+	}
+	if len(raw) > 0 && !json.Valid(raw) {
+		return problem("invalid_arguments", "request/result metadata must be a JSON object")
+	}
+	return nil
+}
+
+// json.Decoder has already checked the syntax of each decoded RawMessage.
+// Durable record reads only need the size and object-type checks here; public
+// create/finish validation still calls validateObject for standalone raw data.
+func validateDecodedObject(raw json.RawMessage) error {
 	if len(raw) == 0 {
 		return nil
 	}
@@ -155,7 +168,7 @@ func validateObject(raw json.RawMessage) error {
 		return problem("too_large", "request/result metadata exceeds 256 KiB")
 	}
 	raw = bytes.TrimSpace(raw)
-	if len(raw) == 0 || raw[0] != '{' || !json.Valid(raw) {
+	if len(raw) == 0 || raw[0] != '{' {
 		return problem("invalid_arguments", "request/result metadata must be a JSON object")
 	}
 	return nil
@@ -233,7 +246,7 @@ func readExecution(path, id string) (Execution, error) {
 	if record.SchemaVersion != 1 || record.ExecutionID != id || !environmentID.MatchString(record.EnvID) || record.CreatedAt.IsZero() || (record.State != "running" && !terminalState(record.State)) || len(record.Stdout) > MaxOutputBytes || len(record.Stderr) > MaxOutputBytes || (record.State == "exited" && record.ExitCode == nil) {
 		return Execution{}, problem("corrupt_metadata", "inconsistent execution fields")
 	}
-	if validateObject(record.Request) != nil || validateObject(record.Result) != nil {
+	if validateDecodedObject(record.Request) != nil || validateDecodedObject(record.Result) != nil {
 		return Execution{}, problem("corrupt_metadata", "invalid execution metadata object")
 	}
 	return record, nil

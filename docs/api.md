@@ -13,6 +13,7 @@ Android 应用内的 `RuntimeClient` 负责执行客体程序，Go JSON 协议�
 | `deleteEnvironment(id)` | 永久删除项目文件；活动执行存在时 conflict |
 | `deleteProject(id)` | App 删除项目时在后台线程调用。立即请求取消该项目的全部执行，等清理完成再删除项目文件 |
 | `writeFile(id,path,bytes) / readFile(id,path)` | 写入字节／返回 ByteArray，即当前导入导出边界 |
+| `ensureFile(id,path,bytes)` | 同步静态资产，返回是否替换了文件；匹配的私有文件可保留 inode 与修改时间 |
 | `makeDirectory(id,path) / listFiles(id,path="/")` | 递归建目录／目录条目 |
 | `execute(envId,script,cwd="/",timeoutMs=1800000)` | 取得占用并返回 execution ID，后续启动异步进行 |
 | `listPrograms()` | 原生程序目录的 JSONArray；以 program_id 选择已打包程序 |
@@ -22,9 +23,13 @@ Android 应用内的 `RuntimeClient` 负责执行客体程序，Go JSON 协议�
 | `executePathInteractive(envId,path,…,timeoutMs=null,resident=false)` | 加载同类 ELF，输入保持打开。流式变体也接受相同的生命周期参数 |
 | `writeInput(id,bytes) / closeInput(id)` | 交互输入：整块复制入队／排空后 EOF；累计最多 1 MiB |
 | `getExecution(id) / listExecutions(envId?)` | 查询实时或持久记录 |
+| `getExecutionState(id)` | 只返回持久 `state` 字符串；保留缺失活动会话时的持久重读，不复制输出或附加运行诊断。`running` 不代表进程健康，也不代表清理完成 |
+| `pruneExecutions(maxAgeMillis,maxRecords,minAgeMillis)` | 宿主显式清理旧终态历史；在界面就绪后的后台线程调用，运行中与保护期内的记录不删除 |
 | `waitFor(id,timeoutMs=1805000)` | 在后台线程等待终态。调用方可提早结束等待，客体继续执行 |
 | `cancel(id)` | 是否找到活动会话并请求取消，不表示已经停止 |
 | `poll(id,afterCursor=0)` | 当前执行、增量事件和下个游标 |
+
+`getExecutionState` 的 8 处正式契约断言已随现有 Android 运行期和真实重启流程通过 [2026-12-04 的 12 组设备回归](validation/android15-execution-state-contract-20261204.json)；未覆盖项与初次测试 ID 修正一并保留。
 
 execute 输入是本版 Shell 脚本，最多 65,536 UTF-8 字节，不允许 NUL。executeProgram 的 programId 当前为 `musl-smoke` 或 `lua`，以 listPrograms 返回的原生目录为准，不接受文件路径；目录另有 path 字段，分别为 `/bin/musl-smoke`、`/bin/lua`。`/bin/sucrune-sh` 是 exec 专用固定路径，不新增公开 programId。argv 不含 argv[0]，不做 Shell 分词，空参数和空格原样保留。env 是 `NAME=value` 列表，变量名须匹配 `[A-Za-z_][A-Za-z0-9_]*` 且不重复；只传递给这次程序执行。
 
@@ -115,6 +120,7 @@ poll 返回 execution、events、next_cursor、event_history_available；活动�
 | env.delete | env_id | `{env_id,deleted:true}` |
 | env.paths | env_id | `{environment,workspace,dependencies}`，仅可信管理层使用的宿主路径 |
 | file.write | env_id,path,content_base64 | `{path,size}` |
+| file.ensure | env_id,path,content_base64 | `{path,size,changed}` |
 | file.read | env_id,path | `{path,size,content_base64}` |
 | file.mkdir | env_id,path | `{path}` |
 | file.list | env_id,path | `{path,entries:[{name,kind,size}]}` |
@@ -122,6 +128,8 @@ poll 返回 execution、events、next_cursor、event_history_available；活动�
 环境包含 schema_version=1、id、name、created_at、state；ID 为 env_ 加 32 位小写十六进制。名称不是唯一标识或权限凭据。Catalog 元数据保持 stopped；Service 的 get/list 根据活动执行返回 running。
 
 文件路径相对 workspace，开头的 / 仍是 workspace 根。Go API 拒绝 ..、反斜杠、控制字符、符号链接、特殊文件和跨平台歧义名称。写文件前须先建父目录；写入采用临时文件加替换发布。单次文件读写最多 1 MiB，base64 可传二进制。list 最多 4,096 项，按名称排序，kind 为 file 或 directory。文件 API 上限不是项目磁盘配额。
+
+`file.ensure` 用于静态资产，每次在同一管理／工作区写锁内重新比较实际字节，不保存版本或散列缓存。在 Linux/Android 上，仅当文件是权限精确为 `0600`、UID/GID 分别等于当前管理进程有效 UID/GID、物理链接数为 1 的普通文件，且读取前后文件描述符与当前路径的身份、大小、mtime、ctime 均一致时，返回 `changed:false` 并保留原文件。内容或元数据不同、受管链接别名、元数据未知或无法确认匹配时，仍走原来的原子写入路径；例如 SGID 目录中的文件继承了不同于管理进程的 GID 时，即使字节相同也会重新发布，不放宽属组检查。缺失文件正常创建，非法路径仍报错；其他开发平台保守执行原写入。`changed` 表示本次是否实际发布了文件，并不表示只有内容发生变化时才为 `true`。普通 `file.write` 始终发布新文件，其修改时间与替换语义不受此接口影响。
 
 ### 执行记录
 
@@ -131,12 +139,19 @@ poll 返回 execution、events、next_cursor、event_history_available；活动�
 | exec.finish | execution_id,state，以及结果字段 | 已提交的终态记录 |
 | exec.get | execution_id | 执行记录 |
 | exec.list | 可选 env_id | 按创建时间排序的记录数组 |
+| exec.prune | max_age_ms,max_records,min_age_ms，均必填 | `{scanned,deleted,retained,running,protected,skipped_invalid,resumed_deleted}` |
 
 exec.create **不会启动进程**，只持久化记录并保留项目占用。Android 监督器负责启动客体、等待清理和提交 finish。不能用 CLI 人工 finish 一个仍在运行的 Android 执行。
 
 执行对象含 schema_version=1、execution_id、env_id、state、created_at、stdout、stderr、truncated。执行 ID 为 exec_ 加 32 位小写十六进制，时间为 UTC RFC3339。终态增加 finished_at，并可有 exit_code、result。可选 request 和 result 对象各不超过 256 KiB，Go 只持久化、不解释其中命令。
 
 finish 的 state 必须为 exited、cancelled、timed_out 或 lost；exited 必须传整数 exit_code。可传 stdout、stderr、truncated 和 result。每流最多保存 64 KiB，超出时保留有效 UTF-8 前缀并设置 truncated。重复 finish 返回 conflict，不覆盖原终态。项目删除后，终态历史仍可查询。
+
+`exec.prune` 是宿主主动调用的全局保留策略，Sucrune 不会在打开管理核心或普通运行时自动清理。`max_age_ms` 为 1 至 31,622,400,000（366 天），`max_records` 为 1 至 100,000，`min_age_ms` 为 0 至 `max_age_ms`；不接受 `env_id`，以免误把全局清理当成单个工作区清理。先按终态的 `finished_at` 从新到旧排序（相同时间按 execution ID 倒序），超龄或超过数量上限的旧终态记录才有资格删除。结束时间不早于最短保护期边界的记录始终保留，包括设备时钟回拨造成的未来时间，所以保护期可以使数量暂时超过上限；`running` 永不删除，重启刚标为 `lost` 的记录也从新的结束时间开始保护。宿主应设置足够保护期以覆盖 `waitFor`、完成回调和故障排查，例如 7 天、500 条、1 小时，并自行限频；清理后旧 ID 的查询返回 `not_found`。
+
+`scanned` 是本次检查的公开记录条目数，`deleted` 是本次移除的终态记录数，`retained` 是保留的有效终态数，`running` 是运行中条目数，`protected` 是受最短保护期保护的终态数，`skipped_invalid` 是保留未动的损坏／不安全条目数；这些损坏仍会在显式 `exec.get/list` 或原有启动校验时报错。`resumed_deleted` 是上次清理中断留下、本次补完删除的暂存记录数。普通 I/O 故障仍返回错误，后台调用者应记录失败而不阻塞启动。
+
+清理与创建／结束操作使用同一管理锁。候选记录先整目录原子移入专用 `.pending-prune-history`，同步源、目标目录后才删文件；中断不会留下半条可见记录，下次显式清理继续回收暂存。发生后续 I/O 错误时，部分记录可能已完成移除；再次调用是安全的。只清理已校验的普通执行文件及其原子写残留，不跟随链接，不递归擦除意外目录，也不触碰项目文件、DSH 会话或其他暂存目录。
 
 Android result 记录 worker 身份、native 结果、Binder death、双流排空、文件代理完成、stdin_feeder_completed、stdin_bytes_written 和各流截断等证据。stdin_bytes_written 只表示已写入 socket 的字节，不表示客体已消费；客体可忽略输入或提前关闭，所以小于请求长度不自动构成执行失败。原生结果 stdin_bytes_read 单独记录原输入流经其任意别名读取的字节，不含重定向项目文件的读取量。只有写端关闭且写入任务完成，才满足 stdin 清理条件。program 的原生结果另记录 guest_tls_seen、host_tls_restored、signal_gate_entries、heap_peak_bytes 和 program_parser_checks。正常原生清理后的结果含实际配置的 `fd_limit`（64 或 512）、`fd_peak`、`fds_live` 和 `resources_live`，后两项应为 0。这些是受控路径的诊断证据，不是恶意代码证明。清理未确认时不提前终结。管理进程恢复的 lost 记录含恢复原因，不代表观测到了客体正常退出。
 

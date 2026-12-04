@@ -88,6 +88,7 @@ internal class RuntimeRecoveryChecks(private val instrumentation: Instrumentatio
             } catch (failure: Throwable) { receiptFile.failWrite(stream); throw failure }
             committed = true
             check(client.getExecution(execution).getString("state") == "running")
+            check(client.getExecutionState(execution) == "running") { "State-only lookup disagrees at the recovery checkpoint" }
             return "Prepared real running execution; externally force-stop the app before verify. $receipt"
         } finally {
             // A successful prepare intentionally leaves the live execution for
@@ -113,6 +114,7 @@ internal class RuntimeRecoveryChecks(private val instrumentation: Instrumentatio
         val record = client.getExecution(executionId)
         check(record.getString("env_id") == envId && record.getString("execution_id") == executionId)
         check(record.getString("state") == "lost") { "Previous running process must recover as lost: $record" }
+        check(client.getExecutionState(executionId) == "lost") { "State-only lookup lost manager restart recovery" }
         check(!record.has("exit_code")) { "A lost process must not invent an exit code" }
         val result = record.getJSONObject("result")
         check(result.getString("reason") == "manager_restarted")

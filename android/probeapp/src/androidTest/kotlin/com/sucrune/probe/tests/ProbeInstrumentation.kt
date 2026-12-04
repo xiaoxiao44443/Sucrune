@@ -76,6 +76,7 @@ class ProbeInstrumentation : Instrumentation() {
                 "app_link_capability" -> appLinkCapability(this, targetContext)
                 "import" -> ImportChecks(this, targetContext, launchArguments).run()
                 "runtime_recovery" -> RuntimeRecoveryChecks(this, targetContext, launchArguments).run()
+                "file_ensure" -> FileEnsureChecks(this, targetContext, launchArguments).run()
                 else -> runSuite()
             }
         }, "sucrune-instrumentation").start()

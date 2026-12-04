@@ -81,6 +81,17 @@ if(WIN32)
     return()
 endif()
 
+# Exercise the real sealed-image receiver, with link-time failure injection.
+# Unused packet/PTY/network functions are discarded, not replaced by stubs.
+add_executable(sucrune_guest_exec_snapshot_tests guest_exec_receive.c guest_exec_snapshot_tests.c
+    linux_elf.c guest_space.c)
+sucrune_host_target(sucrune_guest_exec_snapshot_tests)
+target_compile_options(sucrune_guest_exec_snapshot_tests PRIVATE -ffunction-sections -fdata-sections)
+target_link_options(sucrune_guest_exec_snapshot_tests PRIVATE -Wl,--gc-sections
+    -Wl,--wrap=mmap -Wl,--wrap=munmap -Wl,--wrap=pread -Wl,--wrap=malloc -Wl,--wrap=free)
+add_test(NAME guest_exec_snapshot_kernel COMMAND sucrune_guest_exec_snapshot_tests)
+set_tests_properties(guest_exec_snapshot_kernel PROPERTIES TIMEOUT 30 LABELS "linux;kernel;exec")
+
 # Real socket tests are Linux-only; Windows continues to run portable models.
 add_executable(sucrune_guest_sockets_tests guest_sockets.c guest_sockets_tests.c)
 sucrune_host_target(sucrune_guest_sockets_tests)

@@ -1,0 +1,1297 @@
+{
+  "schema_version": 1,
+  "kind": "android-elf-snapshot-receiver",
+  "date": "2026-12-04",
+  "status": "passed-with-scoped-performance-evidence",
+  "scope": {
+    "device": "One Android 15 ARM64 phone",
+    "application": "Ordinary Sugar app with real isolated Linux workers",
+    "entry": "Inherited fork/vfork-child exec handoff only; ordinary initial executePath and pending in-place exec retain HEAP inputs",
+    "mappingMinBytes": 4194304,
+    "policy": "Fully sealed regular file; PROT_READ/MAP_PRIVATE only at or above threshold; below threshold uses original malloc/pread without attempting mmap; mmap failure also falls back",
+    "boundary": "Host loader input is outside guest VMAs and released before guest entry; seals, ELF validation, FD ownership/offset and four cleanup barriers retained",
+    "thresholdMeaning": "Conservative scope chosen from this device workload, not a universal crossover",
+    "productionDiagnostics": false
+  },
+  "artifacts": {
+    "baselineSugar": {
+      "sha256": "ba8b2bf25704a64eaffbc28dbad8a73c5edcfc2c881d27a7d9ba8342dae10173"
+    },
+    "allMappedElfOnlySugar": {
+      "sha256": "12c7adb7d6add9c72da2efd2cd435a03a9cdb85dc89bddbbfbdb8d6f1a484481",
+      "historical": true
+    },
+    "finalThresholdSugar": {
+      "name": "final-threshold-candidate.apk",
+      "sha256": "832136622cfc056b233def6d6fb29bde21da2ce4502d68564a4ef25490b71954",
+      "runnerEntry": "lib/arm64-v8a/libsucrune_runner.so",
+      "runnerEntrySha256": "ec1f647c50f8b095e249685506d48c0869ccb62b65e86573bc3edaea3c83f15b",
+      "scope": "Final integrated normal APK, including other approved runtime changes; no diagnostic markers"
+    },
+    "benchmarkQa": {
+      "sha256": "e6eadea2ba5d8ab34691013ac1793c8a33c1546567000729edc859c1b551fe11",
+      "fixtureSha256": "753c9688ed7410234d9a92ea5adc20a3459e0fb4c5a894974f6a74f2eda7b2dd",
+      "instrumentationSourceSha256": "a19a828174dd036e77a848a7a1820357d60a32208820aca0cdb7d63480307105"
+    }
+  },
+  "sources": {
+    "native/guest_exec_receive.c": "eb6f0d4e3acbcd368bad4dcfff9e79765045ef0261c65192ffe3b090c9911678",
+    "native/guest_exec_receive.h": "029de7f8c907e21eb25c02cd012a0dbf74cd6f9a883d3f21f6723db972920dd6",
+    "native/guest_exec_snapshot_tests.c": "bd95d4391cfe7e0c993e4bc65d59b63c0638b740ec1dbfef73e07315f3213bea",
+    "native/shell_runtime.c": "abd553840b5392c298eab644b55c50418b6d47b5c7737f25e9ec54f1a6a4cc37"
+  },
+  "kernelChecks": {
+    "linux": {
+      "kernel": "WSL Linux x86_64",
+      "guestExecuted": false,
+      "assertions": 17300,
+      "binarySha256": "32111ccfe0ade7e0b30a3f2344265fba3ecffab873f3a456888d40677be01a35",
+      "logSha256": "75f6ee0c5d640ccc63860f76bfab499bf4e4a1567c0ed4639337ebdc8ce2ff99",
+      "buildReceiptSha256": "db46327a507898f30165fed1f8645eb6193fcf488aa227cc3d63373a6fdd6f53"
+    },
+    "android": {
+      "uid": 2000,
+      "ordinaryAppIsolationClaim": false,
+      "assertions": 17298,
+      "binarySha256": "0fbb2e1029fae5f0b3a51bc615c3d982269126cf9a228f8d81579524725ae869",
+      "logSha256": "d582e2f47f17d77fbe8e0df1bf7fedcbb3f4835008adb8947a4a66387602d758",
+      "buildReceiptSha256": "445d81672b93d9c343783cebfd427b1906dfba507df2855910e211483dd13d35"
+    },
+    "coverage": ["T-1/T/T+1 route selection and 33KiB small input; no mmap call below threshold","large mmap refusal and small malloc/pread errors; EINTR, short reads and EOF","seals, size bounds, FD offset/CLOEXEC and borrowed lifetime","read-only private mapping, guest VMA exclusion, fixed-address collision, ELF 4KiB/16KiB validation and BSS","mapping release failure retains owner; repeated mapped/heap ownership"],
+    "assertionCountsAreNotIndependentCases": true
+  },
+  "ordinaryAppDiagnostics": {
+    "finalThresholdMapped": {
+      "evidenceId": "elf/threshold-device-runs/2026-12-04T14-16-32-631Z-mapped",
+      "version": "final >=4MiB guard, scratch marker-only runner",
+      "apkSha256": "8c53dc25edb7c6e1b1f1868de291e20deb4ff9266629df4147c39a14ebb28a66",
+      "qaSha256": "39bfa07cc608c11b5efb9b1f57da717adefe70e06e9cdad60f7d32da8b9acbed",
+      "summarySha256": "5ae14318f4a64cbca5c251f6975f020eba050d59d36e5ad194372fc05074e07e",
+      "receiptSha256": "d1c20ba49e012bace956fc8f6b3458d30150d549ebe63a5bb55cc8a167d94f55",
+      "passed": true,
+      "ownedCleanupPassed": true,
+      "readinessPassed": true,
+      "result": {
+        "kind": "sugar-elf-snapshot-diagnostic",
+        "schema": 1,
+        "ok": true,
+        "mode": "mapped",
+        "checks": 2,
+        "fixtureRemoved": true,
+        "inheritedInPlaceChain": true,
+        "pendingExecReplacements": 2,
+        "nodeBytes": 123378856,
+        "bashBytes": 1346480,
+        "interpreterBytes": 202912,
+        "uid": 99081,
+        "pid": 29404,
+        "chainPid": 29439,
+        "elapsedMs": 482,
+        "mappingMinBytes": 4194304,
+        "smallImagesSkippedMapping": true,
+        "diagnostics": ["[sucrune-exec-snapshot-diag] mapped bytes=123378856 detail=0","[sucrune-exec-snapshot-diag] released-mapping bytes=123378856 detail=0"],
+        "sameProjectReuse": true
+      }
+    },
+    "historicalAllMapped": {
+      "evidenceId": "elf/device-runs/2026-12-04T14-03-20-713Z-mapped",
+      "version": "historical all-size mapping, eight map/release markers",
+      "apkSha256": "30f0f4490389319500213abc49f21aefb65338e0d9e3cad3687113c21b042f4a",
+      "qaSha256": "46958a5ee2373793bbec90f8fa2e3786890c5fcb9c15a46f15dd001b96ea9e6c",
+      "summarySha256": "b5faf8d2973326ebb015f2046de59129c7dee35bb31a1c65ec2be691ec20e873",
+      "receiptSha256": "f7407d29f1f111eaf2d104109c804a4c0d381ad39da9832e4ca0ee4a2429e393",
+      "passed": true,
+      "ownedCleanupPassed": true,
+      "readinessPassed": true,
+      "result": {
+        "kind": "sugar-elf-snapshot-diagnostic",
+        "schema": 1,
+        "ok": true,
+        "mode": "mapped",
+        "checks": 2,
+        "fixtureRemoved": true,
+        "inheritedInPlaceChain": true,
+        "pendingExecReplacements": 2,
+        "nodeBytes": 123378856,
+        "bashBytes": 1346480,
+        "interpreterBytes": 202912,
+        "uid": 99974,
+        "pid": 2596,
+        "chainPid": 2655,
+        "elapsedMs": 316,
+        "diagnostics": ["[sucrune-exec-snapshot-diag] mapped bytes=123378856 detail=0","[sucrune-exec-snapshot-diag] released-mapping bytes=123378856 detail=0","[sucrune-exec-snapshot-diag] mapped bytes=202912 detail=0","[sucrune-exec-snapshot-diag] released-mapping bytes=202912 detail=0","[sucrune-exec-snapshot-diag] mapped bytes=1346480 detail=0","[sucrune-exec-snapshot-diag] released-mapping bytes=1346480 detail=0","[sucrune-exec-snapshot-diag] mapped bytes=202912 detail=0","[sucrune-exec-snapshot-diag] released-mapping bytes=202912 detail=0"],
+        "sameProjectReuse": true
+      }
+    },
+    "historicalAfterMapCancel": {
+      "evidenceId": "elf/device-runs/2026-12-04T14-04-22-254Z-aftermap",
+      "version": "historical all-size mapping, scratch 30s stagegate",
+      "apkSha256": "3ffe9d3d824f50215486caf28104e2dc29acc2b90c71266bf8daaab1ee6d3b3c",
+      "qaSha256": "46958a5ee2373793bbec90f8fa2e3786890c5fcb9c15a46f15dd001b96ea9e6c",
+      "summarySha256": "f1f72c2c1dcfff3c92ba4b94baff7db4bbb5cf939d41aa8ab7d5754e5c7cf9f3",
+      "receiptSha256": "1f3fca1c069c409e5806969df6dabf295c66a8cd5699794af1a642609366122e",
+      "passed": true,
+      "ownedCleanupPassed": true,
+      "readinessPassed": true,
+      "result": {
+        "kind": "sugar-elf-snapshot-diagnostic",
+        "schema": 1,
+        "ok": true,
+        "mode": "aftermap",
+        "cancelledAtMap": true,
+        "childPid": 7212,
+        "fourCleanupBarriers": true,
+        "descendantReaped": true,
+        "diagnostics": ["[sucrune-exec-snapshot-diag] mapped bytes=123378856 detail=0","[sucrune-exec-snapshot-diag] aftermap-wait-30s bytes=123378856 detail=0"],
+        "sameProjectReuse": true
+      }
+    },
+    "cancelApplicability": "Aftermap cancellation was tested on historical all-size mapping with the same 123378856-byte Node mapping branch. Final guard keeps that branch; threshold helper separately covers routing. No claim that the stagegate APK was rebuilt or rerun with the final guard."
+  },
+  "normalIntegratedAcceptance": {
+    "evidenceId": "device/final-threshold-37",
+    "apkSha256": "832136622cfc056b233def6d6fb29bde21da2ce4502d68564a4ef25490b71954",
+    "qaSha256": "8b9e46ae8b1756236fb7114fdab0a2f933175ba6250ba0b64182c32f90bd618c",
+    "receiptSha256": "d3f7a5c47ba6a95d7cf2e4da0a1e4066dc2430ab83f7b5e715d0a903fbb9f11c",
+    "instrumentationReceiptSha256": "2cd0d7d472455411a358641c809bb82d80cee71bdc81168d6d7c586a506f188a",
+    "passed": true,
+    "checks": 37,
+    "instrumentation": {
+      "applicationUid": 10427,
+      "fixture": {
+        "kind": "sugar-workspace-runtime-acceptance",
+        "ok": true,
+        "checks": 37,
+        "workspaces": 2,
+        "fixtureRemoved": true,
+        "cancelSignal": "SIGKILL",
+        "routes": ["plugin-fs-sync","plugin-fs-async","project-process","glob","opendir","read-only","workspace-bound-fd","process-cancel-reuse"]
+      },
+      "residentSurvived": true,
+      "ownedWorkspaceRegistryUnchanged": true,
+      "fixtureExitCode": 0,
+      "fixtureStderrChars": 0
+    },
+    "ownedCleanupPassed": true,
+    "readinessPassed": true,
+    "noUninstallOrClear": true,
+    "onlyReceiptOwnedCleanup": true
+  },
+  "finalPackageIntegrity": {
+    "evidenceId": "package-integrity.json",
+    "sha256": "590aa4a8b7b35459ec07a93215f697951fe2b451a4b71da29a8be3ceed780712",
+    "apkSha256": "832136622cfc056b233def6d6fb29bde21da2ce4502d68564a4ef25490b71954",
+    "sourceHashesMatch": true,
+    "packagedGuestAndRuntimeAssetsMatch": true,
+    "noElfDiagnosticMarker": true,
+    "nativeLibraries": {
+      "lib/arm64-v8a/libsucrune_probe.so": "5041488d941194b129d115dae5333e928231df9d73c0c02745a1e2f95f7faf08",
+      "lib/arm64-v8a/libsucrune_runner.so": "ec1f647c50f8b095e249685506d48c0869ccb62b65e86573bc3edaea3c83f15b"
+    }
+  },
+  "finalNormalRestore": {
+    "evidenceId": "normal-restored.json",
+    "sha256": "a2f1207fbc094e2ba94a38cff57d99ea158121b311f01df7e348a7cd9b21cff9",
+    "at": "2026-12-04T14:28:24.086Z",
+    "normalApkSha256": "832136622cfc056b233def6d6fb29bde21da2ce4502d68564a4ef25490b71954",
+    "uiReady": true,
+    "pluginCount": 222,
+    "inventoryRestored": true,
+    "voiceActive": true,
+    "temporaryProbeDirectoriesRemaining": 0
+  },
+  "benchmark": {
+    "method": {
+      "clock": "process.hrtime.bigint wallNs",
+      "scope": "Two serial or two parallel guest child launches until stdout/stderr close; top-level Node startup excluded; no DSH/model invocation",
+      "perBatch": "One warmup row then three measured rows per program/mode; 24 total rows = 6 warmup + 18 measured",
+      "rowColumns": ["name","mode","round","warmup","repetitions","wallNs","parentCpuUserUs","parentCpuSystemUs"],
+      "median": "Exclude warmup=true; median original wallNs within each name/mode; do not divide by repetitions",
+      "pooledCandidate": "Combine six measured rows from the two final candidate batches; median is mean of sorted positions 3 and 4, not average of two batch medians",
+      "cpu": "parentCpuUserUs and parentCpuSystemUs exclude child CPU",
+      "frequency": "Only scaling_max_freq at batch boundaries for policy0 and policy6, not continuous operating-frequency or temperature sampling"
+    },
+    "programImages": [
+      {
+        "name": "small",
+        "path": "/bin/true",
+        "size": 42
+      },
+      {
+        "name": "bash",
+        "path": "/bin/bash",
+        "size": 1346480
+      },
+      {
+        "name": "node",
+        "path": "/usr/bin/node",
+        "size": 123378856
+      }
+    ],
+    "smallProgramNote": "/bin/true is a 42-byte script wrapper, not a measured small ELF",
+    "historicalAllMapped": {
+      "order": "A-B-B-A, then B-A",
+      "runs": [
+        {
+          "id": "2026-12-04T13-34-52-410Z-baseline",
+          "variant": "baseline",
+          "apkSha256": "ba8b2bf25704a64eaffbc28dbad8a73c5edcfc2c881d27a7d9ba8342dae10173",
+          "qaSha256": "e6eadea2ba5d8ab34691013ac1793c8a33c1546567000729edc859c1b551fe11",
+          "checks": 48,
+          "fixtureRemoved": true,
+          "instrumentationPassed": true,
+          "ownedCleanupPassed": true,
+          "readinessPassed": true,
+          "preflight": {
+            "at": "2026-12-04T13:34:54.379Z",
+            "idle": true,
+            "awake": true,
+            "unlocked": true,
+            "observedApkSha256": "ba8b2bf25704a64eaffbc28dbad8a73c5edcfc2c881d27a7d9ba8342dae10173"
+          },
+          "summarySha256": "e193466af27a35a3714ba43cbe555f0c9401adadd28802d5945a07d8ce1a39be",
+          "receiptSha256": "0db68cc76c3fb446663545c0735b420717aaa4771a6986aeea9556ee232ce4fd",
+          "conditions": {
+            "before": {
+              "policy0ScalingMaxFreqKHz": 2400000,
+              "policy6ScalingMaxFreqKHz": 3801600,
+              "logSha256": "d6dc3f1a05c8cd86b1f82bd109a2000eb4946b1d02dbe3bb637bdd5ab5ffa4b4"
+            },
+            "after": {
+              "policy0ScalingMaxFreqKHz": 3072000,
+              "policy6ScalingMaxFreqKHz": 3513600,
+              "logSha256": "f77251305c5d25d9bd90283b845f6fc6c95f2ad9fdb2e1160c74c69fd2708d2b"
+            }
+          },
+          "medians": [
+            {
+              "name": "small",
+              "mode": "serial",
+              "n": 3,
+              "medianWallNs": 80211615,
+              "minWallNs": 73849219,
+              "maxWallNs": 103060990
+            },
+            {
+              "name": "small",
+              "mode": "parallel",
+              "n": 3,
+              "medianWallNs": 45371615,
+              "minWallNs": 35018594,
+              "maxWallNs": 50251511
+            },
+            {
+              "name": "bash",
+              "mode": "serial",
+              "n": 3,
+              "medianWallNs": 66242969,
+              "minWallNs": 57670104,
+              "maxWallNs": 75123489
+            },
+            {
+              "name": "bash",
+              "mode": "parallel",
+              "n": 3,
+              "medianWallNs": 37701459,
+              "minWallNs": 34570625,
+              "maxWallNs": 49128958
+            },
+            {
+              "name": "node",
+              "mode": "serial",
+              "n": 3,
+              "medianWallNs": 521208437,
+              "minWallNs": 507030469,
+              "maxWallNs": 561683906
+            },
+            {
+              "name": "node",
+              "mode": "parallel",
+              "n": 3,
+              "medianWallNs": 402576042,
+              "minWallNs": 365323437,
+              "maxWallNs": 409901145
+            }
+          ],
+          "rows": [
+            ["small","serial",-1,true,2,86651197,16855,1482],
+            ["small","parallel",-1,true,2,38019739,2184,7928],
+            ["bash","serial",-1,true,2,57182917,5338,6349],
+            ["bash","parallel",-1,true,2,42546302,3166,6380],
+            ["node","serial",-1,true,2,540294583,3989,16148],
+            ["node","parallel",-1,true,2,377690157,8208,16721],
+            ["small","serial",0,false,2,73849219,0,13436],
+            ["small","parallel",0,false,2,35018594,826,7587],
+            ["bash","serial",0,false,2,57670104,345,8664],
+            ["bash","parallel",0,false,2,37701459,0,10309],
+            ["node","serial",0,false,2,521208437,5254,10692],
+            ["node","parallel",0,false,2,365323437,1933,16176],
+            ["small","serial",1,false,2,80211615,4024,11812],
+            ["small","parallel",1,false,2,45371615,2448,8307],
+            ["bash","serial",1,false,2,66242969,7859,8107],
+            ["bash","parallel",1,false,2,34570625,0,9516],
+            ["node","serial",1,false,2,507030469,3307,12226],
+            ["node","parallel",1,false,2,409901145,4585,17041],
+            ["small","serial",2,false,2,103060990,1622,13708],
+            ["small","parallel",2,false,2,50251511,0,9892],
+            ["bash","serial",2,false,2,75123489,6420,9277],
+            ["bash","parallel",2,false,2,49128958,3203,7028],
+            ["node","serial",2,false,2,561683906,3449,10519],
+            ["node","parallel",2,false,2,402576042,2012,17331]
+          ]
+        },
+        {
+          "id": "2026-12-04T13-46-44-277Z-candidate",
+          "variant": "candidate",
+          "apkSha256": "12c7adb7d6add9c72da2efd2cd435a03a9cdb85dc89bddbbfbdb8d6f1a484481",
+          "qaSha256": "e6eadea2ba5d8ab34691013ac1793c8a33c1546567000729edc859c1b551fe11",
+          "checks": 48,
+          "fixtureRemoved": true,
+          "instrumentationPassed": true,
+          "ownedCleanupPassed": true,
+          "readinessPassed": true,
+          "preflight": {
+            "at": "2026-12-04T13:46:47.224Z",
+            "idle": true,
+            "awake": true,
+            "unlocked": true,
+            "observedApkSha256": "12c7adb7d6add9c72da2efd2cd435a03a9cdb85dc89bddbbfbdb8d6f1a484481"
+          },
+          "summarySha256": "edccbb4ad307ef0a635df0d912ba01c42c6522c919f01062d26b1f8efffeb5f9",
+          "receiptSha256": "7d050ffb3429a51c1ac45776a29da4327e0704d3a8cff23fd3e73fe8ef455fe6",
+          "conditions": {
+            "before": {
+              "policy0ScalingMaxFreqKHz": 2745600,
+              "policy6ScalingMaxFreqKHz": 3801600,
+              "logSha256": "75ef72fb57086fc7c2891172d174a757b62a2938eb2e82d194ea4c6fd829f36b"
+            },
+            "after": {
+              "policy0ScalingMaxFreqKHz": 3072000,
+              "policy6ScalingMaxFreqKHz": 3513600,
+              "logSha256": "f77251305c5d25d9bd90283b845f6fc6c95f2ad9fdb2e1160c74c69fd2708d2b"
+            }
+          },
+          "medians": [
+            {
+              "name": "small",
+              "mode": "serial",
+              "n": 3,
+              "medianWallNs": 74370365,
+              "minWallNs": 71011354,
+              "maxWallNs": 74604687
+            },
+            {
+              "name": "small",
+              "mode": "parallel",
+              "n": 3,
+              "medianWallNs": 37313281,
+              "minWallNs": 37289844,
+              "maxWallNs": 39510521
+            },
+            {
+              "name": "bash",
+              "mode": "serial",
+              "n": 3,
+              "medianWallNs": 57051563,
+              "minWallNs": 54418489,
+              "maxWallNs": 61672969
+            },
+            {
+              "name": "bash",
+              "mode": "parallel",
+              "n": 3,
+              "medianWallNs": 39950833,
+              "minWallNs": 33865938,
+              "maxWallNs": 42073959
+            },
+            {
+              "name": "node",
+              "mode": "serial",
+              "n": 3,
+              "medianWallNs": 368374687,
+              "minWallNs": 364896510,
+              "maxWallNs": 371586875
+            },
+            {
+              "name": "node",
+              "mode": "parallel",
+              "n": 3,
+              "medianWallNs": 257268021,
+              "minWallNs": 243598594,
+              "maxWallNs": 260210468
+            }
+          ],
+          "rows": [
+            ["small","serial",-1,true,2,75418282,2875,15835],
+            ["small","parallel",-1,true,2,40248750,557,10193],
+            ["bash","serial",-1,true,2,59060312,227,13024],
+            ["bash","parallel",-1,true,2,36114167,7476,1306],
+            ["node","serial",-1,true,2,363804896,5347,13267],
+            ["node","parallel",-1,true,2,261896354,5542,17391],
+            ["small","serial",0,false,2,71011354,5451,6884],
+            ["small","parallel",0,false,2,37313281,1989,6477],
+            ["bash","serial",0,false,2,54418489,1080,11744],
+            ["bash","parallel",0,false,2,33865938,107,9009],
+            ["node","serial",0,false,2,371586875,5007,11476],
+            ["node","parallel",0,false,2,243598594,4234,12737],
+            ["small","serial",1,false,2,74370365,851,11748],
+            ["small","parallel",1,false,2,37289844,2048,7191],
+            ["bash","serial",1,false,2,57051563,11112,1078],
+            ["bash","parallel",1,false,2,39950833,10645,1441],
+            ["node","serial",1,false,2,368374687,8632,5792],
+            ["node","parallel",1,false,2,260210468,1259,19621],
+            ["small","serial",2,false,2,74604687,69,12586],
+            ["small","parallel",2,false,2,39510521,2931,4818],
+            ["bash","serial",2,false,2,61672969,4002,7834],
+            ["bash","parallel",2,false,2,42073959,441,9369],
+            ["node","serial",2,false,2,364896510,0,12300],
+            ["node","parallel",2,false,2,257268021,3390,14573]
+          ]
+        },
+        {
+          "id": "2026-12-04T13-47-22-976Z-candidate",
+          "variant": "candidate",
+          "apkSha256": "12c7adb7d6add9c72da2efd2cd435a03a9cdb85dc89bddbbfbdb8d6f1a484481",
+          "qaSha256": "e6eadea2ba5d8ab34691013ac1793c8a33c1546567000729edc859c1b551fe11",
+          "checks": 48,
+          "fixtureRemoved": true,
+          "instrumentationPassed": true,
+          "ownedCleanupPassed": true,
+          "readinessPassed": true,
+          "preflight": {
+            "at": "2026-12-04T13:47:25.937Z",
+            "idle": true,
+            "awake": true,
+            "unlocked": true,
+            "observedApkSha256": "12c7adb7d6add9c72da2efd2cd435a03a9cdb85dc89bddbbfbdb8d6f1a484481"
+          },
+          "summarySha256": "ce3c6d1c8c557aa738924bf584dfa28d4d314e6a1b52773dbfa4fceb5550a010",
+          "receiptSha256": "44df19158123b634d07f29f865223a5e48902b7fb1d8a22f40d5c417c4c695f8",
+          "conditions": {
+            "before": {
+              "policy0ScalingMaxFreqKHz": 2400000,
+              "policy6ScalingMaxFreqKHz": 3801600,
+              "logSha256": "d6dc3f1a05c8cd86b1f82bd109a2000eb4946b1d02dbe3bb637bdd5ab5ffa4b4"
+            },
+            "after": {
+              "policy0ScalingMaxFreqKHz": 3072000,
+              "policy6ScalingMaxFreqKHz": 3513600,
+              "logSha256": "f77251305c5d25d9bd90283b845f6fc6c95f2ad9fdb2e1160c74c69fd2708d2b"
+            }
+          },
+          "medians": [
+            {
+              "name": "small",
+              "mode": "serial",
+              "n": 3,
+              "medianWallNs": 71379011,
+              "minWallNs": 70431719,
+              "maxWallNs": 72793230
+            },
+            {
+              "name": "small",
+              "mode": "parallel",
+              "n": 3,
+              "medianWallNs": 36254428,
+              "minWallNs": 36168906,
+              "maxWallNs": 39517188
+            },
+            {
+              "name": "bash",
+              "mode": "serial",
+              "n": 3,
+              "medianWallNs": 56426563,
+              "minWallNs": 56144688,
+              "maxWallNs": 60490833
+            },
+            {
+              "name": "bash",
+              "mode": "parallel",
+              "n": 3,
+              "medianWallNs": 40110938,
+              "minWallNs": 35687500,
+              "maxWallNs": 40273229
+            },
+            {
+              "name": "node",
+              "mode": "serial",
+              "n": 3,
+              "medianWallNs": 354941302,
+              "minWallNs": 345566719,
+              "maxWallNs": 357032761
+            },
+            {
+              "name": "node",
+              "mode": "parallel",
+              "n": 3,
+              "medianWallNs": 246014479,
+              "minWallNs": 240813542,
+              "maxWallNs": 252251614
+            }
+          ],
+          "rows": [
+            ["small","serial",-1,true,2,82737917,10470,4975],
+            ["small","parallel",-1,true,2,39229531,660,9220],
+            ["bash","serial",-1,true,2,59478125,3465,6954],
+            ["bash","parallel",-1,true,2,34970781,314,8708],
+            ["node","serial",-1,true,2,346831302,9167,6215],
+            ["node","parallel",-1,true,2,266137083,6000,20462],
+            ["small","serial",0,false,2,71379011,0,11640],
+            ["small","parallel",0,false,2,36168906,0,7524],
+            ["bash","serial",0,false,2,60490833,0,8356],
+            ["bash","parallel",0,false,2,40273229,0,9081],
+            ["node","serial",0,false,2,357032761,0,13964],
+            ["node","parallel",0,false,2,240813542,6076,10978],
+            ["small","serial",1,false,2,72793230,0,12026],
+            ["small","parallel",1,false,2,39517188,0,8958],
+            ["bash","serial",1,false,2,56426563,0,10644],
+            ["bash","parallel",1,false,2,40110938,3435,8900],
+            ["node","serial",1,false,2,354941302,1759,13360],
+            ["node","parallel",1,false,2,246014479,8982,7200],
+            ["small","serial",2,false,2,70431719,946,10597],
+            ["small","parallel",2,false,2,36254428,3742,3374],
+            ["bash","serial",2,false,2,56144688,4627,6029],
+            ["bash","parallel",2,false,2,35687500,937,6580],
+            ["node","serial",2,false,2,345566719,1258,11785],
+            ["node","parallel",2,false,2,252251614,4611,9840]
+          ]
+        },
+        {
+          "id": "2026-12-04T13-48-27-953Z-baseline",
+          "variant": "baseline",
+          "apkSha256": "ba8b2bf25704a64eaffbc28dbad8a73c5edcfc2c881d27a7d9ba8342dae10173",
+          "qaSha256": "e6eadea2ba5d8ab34691013ac1793c8a33c1546567000729edc859c1b551fe11",
+          "checks": 48,
+          "fixtureRemoved": true,
+          "instrumentationPassed": true,
+          "ownedCleanupPassed": true,
+          "readinessPassed": true,
+          "preflight": {
+            "at": "2026-12-04T13:48:30.686Z",
+            "idle": true,
+            "awake": true,
+            "unlocked": true,
+            "observedApkSha256": "ba8b2bf25704a64eaffbc28dbad8a73c5edcfc2c881d27a7d9ba8342dae10173"
+          },
+          "summarySha256": "7c8765613b1040fd239726376cf949a48f69f5346794fe7ac25b6a490517371d",
+          "receiptSha256": "450b1dc12ac36ed5dd427d0875a120dcd237d41f45f4b08902f0e93a43b1c07b",
+          "conditions": {
+            "before": {
+              "policy0ScalingMaxFreqKHz": 3072000,
+              "policy6ScalingMaxFreqKHz": 3801600,
+              "logSha256": "6c5f2f9c62866ae952243cbe7232fd701b2727b28a38a2605aaac33d262b388d"
+            },
+            "after": {
+              "policy0ScalingMaxFreqKHz": 3072000,
+              "policy6ScalingMaxFreqKHz": 3513600,
+              "logSha256": "f77251305c5d25d9bd90283b845f6fc6c95f2ad9fdb2e1160c74c69fd2708d2b"
+            }
+          },
+          "medians": [
+            {
+              "name": "small",
+              "mode": "serial",
+              "n": 3,
+              "medianWallNs": 75211979,
+              "minWallNs": 64003229,
+              "maxWallNs": 79928594
+            },
+            {
+              "name": "small",
+              "mode": "parallel",
+              "n": 3,
+              "medianWallNs": 40544218,
+              "minWallNs": 38497552,
+              "maxWallNs": 43734636
+            },
+            {
+              "name": "bash",
+              "mode": "serial",
+              "n": 3,
+              "medianWallNs": 54436823,
+              "minWallNs": 52585000,
+              "maxWallNs": 66862656
+            },
+            {
+              "name": "bash",
+              "mode": "parallel",
+              "n": 3,
+              "medianWallNs": 33437031,
+              "minWallNs": 33034687,
+              "maxWallNs": 43553906
+            },
+            {
+              "name": "node",
+              "mode": "serial",
+              "n": 3,
+              "medianWallNs": 468160729,
+              "minWallNs": 465648437,
+              "maxWallNs": 528335573
+            },
+            {
+              "name": "node",
+              "mode": "parallel",
+              "n": 3,
+              "medianWallNs": 299686250,
+              "minWallNs": 294252552,
+              "maxWallNs": 353506250
+            }
+          ],
+          "rows": [
+            ["small","serial",-1,true,2,72422500,14236,1180],
+            ["small","parallel",-1,true,2,34435313,0,9514],
+            ["bash","serial",-1,true,2,58475469,1114,8308],
+            ["bash","parallel",-1,true,2,43433125,286,8582],
+            ["node","serial",-1,true,2,471081823,7618,7437],
+            ["node","parallel",-1,true,2,306892865,0,15700],
+            ["small","serial",0,false,2,79928594,2279,10115],
+            ["small","parallel",0,false,2,43734636,0,7304],
+            ["bash","serial",0,false,2,52585000,791,7084],
+            ["bash","parallel",0,false,2,33034687,0,7389],
+            ["node","serial",0,false,2,468160729,2461,11647],
+            ["node","parallel",0,false,2,294252552,888,14590],
+            ["small","serial",1,false,2,75211979,7098,4641],
+            ["small","parallel",1,false,2,40544218,5915,5960],
+            ["bash","serial",1,false,2,54436823,834,10188],
+            ["bash","parallel",1,false,2,33437031,3189,5807],
+            ["node","serial",1,false,2,465648437,10633,1355],
+            ["node","parallel",1,false,2,299686250,1490,15758],
+            ["small","serial",2,false,2,64003229,3278,6402],
+            ["small","parallel",2,false,2,38497552,0,8315],
+            ["bash","serial",2,false,2,66862656,620,13092],
+            ["bash","parallel",2,false,2,43553906,0,11406],
+            ["node","serial",2,false,2,528335573,4395,9102],
+            ["node","parallel",2,false,2,353506250,6281,7257]
+          ]
+        },
+        {
+          "id": "2026-12-04T14-00-24-930Z-candidate",
+          "variant": "candidate",
+          "apkSha256": "12c7adb7d6add9c72da2efd2cd435a03a9cdb85dc89bddbbfbdb8d6f1a484481",
+          "qaSha256": "e6eadea2ba5d8ab34691013ac1793c8a33c1546567000729edc859c1b551fe11",
+          "checks": 48,
+          "fixtureRemoved": true,
+          "instrumentationPassed": true,
+          "ownedCleanupPassed": true,
+          "readinessPassed": true,
+          "preflight": {
+            "at": "2026-12-04T14:00:27.197Z",
+            "idle": true,
+            "awake": true,
+            "unlocked": true,
+            "observedApkSha256": "12c7adb7d6add9c72da2efd2cd435a03a9cdb85dc89bddbbfbdb8d6f1a484481"
+          },
+          "summarySha256": "f22f1e0e4fd5e98fb67e09c117526528f37913546710ff40a77b8c1795aee313",
+          "receiptSha256": "f48057daa2e5e1a6a317f03da533170fce59919af6be3a613dfa46c589ffbae2",
+          "conditions": {
+            "before": {
+              "policy0ScalingMaxFreqKHz": 2400000,
+              "policy6ScalingMaxFreqKHz": 3801600,
+              "logSha256": "d6dc3f1a05c8cd86b1f82bd109a2000eb4946b1d02dbe3bb637bdd5ab5ffa4b4"
+            },
+            "after": {
+              "policy0ScalingMaxFreqKHz": 3072000,
+              "policy6ScalingMaxFreqKHz": 3513600,
+              "logSha256": "f77251305c5d25d9bd90283b845f6fc6c95f2ad9fdb2e1160c74c69fd2708d2b"
+            }
+          },
+          "medians": [
+            {
+              "name": "small",
+              "mode": "serial",
+              "n": 3,
+              "medianWallNs": 71111979,
+              "minWallNs": 67046875,
+              "maxWallNs": 79516979
+            },
+            {
+              "name": "small",
+              "mode": "parallel",
+              "n": 3,
+              "medianWallNs": 35716562,
+              "minWallNs": 34039062,
+              "maxWallNs": 36761250
+            },
+            {
+              "name": "bash",
+              "mode": "serial",
+              "n": 3,
+              "medianWallNs": 54168072,
+              "minWallNs": 53280157,
+              "maxWallNs": 60474531
+            },
+            {
+              "name": "bash",
+              "mode": "parallel",
+              "n": 3,
+              "medianWallNs": 33520937,
+              "minWallNs": 33436094,
+              "maxWallNs": 37446875
+            },
+            {
+              "name": "node",
+              "mode": "serial",
+              "n": 3,
+              "medianWallNs": 357592968,
+              "minWallNs": 345524635,
+              "maxWallNs": 367139948
+            },
+            {
+              "name": "node",
+              "mode": "parallel",
+              "n": 3,
+              "medianWallNs": 251192656,
+              "minWallNs": 231909844,
+              "maxWallNs": 253590312
+            }
+          ],
+          "rows": [
+            ["small","serial",-1,true,2,72667083,5764,9660],
+            ["small","parallel",-1,true,2,34932657,9280,0],
+            ["bash","serial",-1,true,2,49571042,276,8595],
+            ["bash","parallel",-1,true,2,35102500,921,6580],
+            ["node","serial",-1,true,2,355757500,1723,13382],
+            ["node","parallel",-1,true,2,258701250,9277,8636],
+            ["small","serial",0,false,2,71111979,419,16109],
+            ["small","parallel",0,false,2,34039062,3449,3075],
+            ["bash","serial",0,false,2,53280157,2866,7947],
+            ["bash","parallel",0,false,2,33436094,628,5602],
+            ["node","serial",0,false,2,345524635,5631,5314],
+            ["node","parallel",0,false,2,251192656,3854,8003],
+            ["small","serial",1,false,2,67046875,1915,8981],
+            ["small","parallel",1,false,2,35716562,4031,4115],
+            ["bash","serial",1,false,2,60474531,4540,9314],
+            ["bash","parallel",1,false,2,33520937,6951,1518],
+            ["node","serial",1,false,2,367139948,4060,8119],
+            ["node","parallel",1,false,2,231909844,1587,11914],
+            ["small","serial",2,false,2,79516979,3312,10061],
+            ["small","parallel",2,false,2,36761250,2023,5075],
+            ["bash","serial",2,false,2,54168072,4842,5736],
+            ["bash","parallel",2,false,2,37446875,3048,5297],
+            ["node","serial",2,false,2,357592968,3945,7729],
+            ["node","parallel",2,false,2,253590312,6913,5811]
+          ]
+        },
+        {
+          "id": "2026-12-04T14-01-46-385Z-baseline",
+          "variant": "baseline",
+          "apkSha256": "ba8b2bf25704a64eaffbc28dbad8a73c5edcfc2c881d27a7d9ba8342dae10173",
+          "qaSha256": "e6eadea2ba5d8ab34691013ac1793c8a33c1546567000729edc859c1b551fe11",
+          "checks": 48,
+          "fixtureRemoved": true,
+          "instrumentationPassed": true,
+          "ownedCleanupPassed": true,
+          "readinessPassed": true,
+          "preflight": {
+            "at": "2026-12-04T14:01:49.041Z",
+            "idle": true,
+            "awake": true,
+            "unlocked": true,
+            "observedApkSha256": "ba8b2bf25704a64eaffbc28dbad8a73c5edcfc2c881d27a7d9ba8342dae10173"
+          },
+          "summarySha256": "e6b9950249a69d24e83eb196cb6515eba4417f1fe8b0fe18f74deca49d069bd6",
+          "receiptSha256": "0a7c7d9bfd2761f9a74fb441abb54961605bd9fb62c55e536abded2bbdd6fca1",
+          "conditions": {
+            "before": {
+              "policy0ScalingMaxFreqKHz": 2400000,
+              "policy6ScalingMaxFreqKHz": 3801600,
+              "logSha256": "d6dc3f1a05c8cd86b1f82bd109a2000eb4946b1d02dbe3bb637bdd5ab5ffa4b4"
+            },
+            "after": {
+              "policy0ScalingMaxFreqKHz": 3072000,
+              "policy6ScalingMaxFreqKHz": 3513600,
+              "logSha256": "f77251305c5d25d9bd90283b845f6fc6c95f2ad9fdb2e1160c74c69fd2708d2b"
+            }
+          },
+          "medians": [
+            {
+              "name": "small",
+              "mode": "serial",
+              "n": 3,
+              "medianWallNs": 55094843,
+              "minWallNs": 52312188,
+              "maxWallNs": 81233750
+            },
+            {
+              "name": "small",
+              "mode": "parallel",
+              "n": 3,
+              "medianWallNs": 34183437,
+              "minWallNs": 29619062,
+              "maxWallNs": 36869062
+            },
+            {
+              "name": "bash",
+              "mode": "serial",
+              "n": 3,
+              "medianWallNs": 46771094,
+              "minWallNs": 42983333,
+              "maxWallNs": 58085208
+            },
+            {
+              "name": "bash",
+              "mode": "parallel",
+              "n": 3,
+              "medianWallNs": 30576562,
+              "minWallNs": 30230104,
+              "maxWallNs": 38809844
+            },
+            {
+              "name": "node",
+              "mode": "serial",
+              "n": 3,
+              "medianWallNs": 509664010,
+              "minWallNs": 447712031,
+              "maxWallNs": 532676979
+            },
+            {
+              "name": "node",
+              "mode": "parallel",
+              "n": 3,
+              "medianWallNs": 356905157,
+              "minWallNs": 320683594,
+              "maxWallNs": 375273749
+            }
+          ],
+          "rows": [
+            ["small","serial",-1,true,2,73354062,288,13077],
+            ["small","parallel",-1,true,2,42199583,5212,4102],
+            ["bash","serial",-1,true,2,53462656,4353,4627],
+            ["bash","parallel",-1,true,2,42372031,1442,8993],
+            ["node","serial",-1,true,2,468904739,2445,11573],
+            ["node","parallel",-1,true,2,319299063,395,19030],
+            ["small","serial",0,false,2,52312188,3699,3175],
+            ["small","parallel",0,false,2,29619062,4605,2366],
+            ["bash","serial",0,false,2,42983333,464,5541],
+            ["bash","parallel",0,false,2,30230104,1263,4352],
+            ["node","serial",0,false,2,447712031,0,11569],
+            ["node","parallel",0,false,2,320683594,9525,4187],
+            ["small","serial",1,false,2,55094843,3557,3340],
+            ["small","parallel",1,false,2,34183437,729,6075],
+            ["bash","serial",1,false,2,46771094,8163,711],
+            ["bash","parallel",1,false,2,30576562,7910,229],
+            ["node","serial",1,false,2,509664010,3974,8188],
+            ["node","parallel",1,false,2,356905157,3903,15911],
+            ["small","serial",2,false,2,81233750,518,8922],
+            ["small","parallel",2,false,2,36869062,0,6959],
+            ["bash","serial",2,false,2,58085208,7838,2434],
+            ["bash","parallel",2,false,2,38809844,892,6219],
+            ["node","serial",2,false,2,532676979,5020,7029],
+            ["node","parallel",2,false,2,375273749,2293,10641]
+          ]
+        }
+      ],
+      "role": "Range-selection evidence only; do not pool into final threshold measurements"
+    },
+    "finalThreshold": {
+      "order": "B-A-B",
+      "runs": [
+        {
+          "id": "2026-12-04T14-17-57-868Z-candidate",
+          "variant": "candidate",
+          "apkSha256": "832136622cfc056b233def6d6fb29bde21da2ce4502d68564a4ef25490b71954",
+          "qaSha256": "e6eadea2ba5d8ab34691013ac1793c8a33c1546567000729edc859c1b551fe11",
+          "checks": 48,
+          "fixtureRemoved": true,
+          "instrumentationPassed": true,
+          "ownedCleanupPassed": true,
+          "readinessPassed": true,
+          "preflight": {
+            "at": "2026-12-04T14:18:00.825Z",
+            "idle": true,
+            "awake": true,
+            "unlocked": true,
+            "observedApkSha256": "832136622cfc056b233def6d6fb29bde21da2ce4502d68564a4ef25490b71954"
+          },
+          "summarySha256": "618b1cc7edb90496cf3d3171ab44c6156199f24a3c0bcaf0805c240f8992af72",
+          "receiptSha256": "96425ba336763c9056130c3865efcd247ac9adf8aa7454fa038053faec695e9c",
+          "conditions": {
+            "before": {
+              "policy0ScalingMaxFreqKHz": 3072000,
+              "policy6ScalingMaxFreqKHz": 3801600,
+              "logSha256": "6c5f2f9c62866ae952243cbe7232fd701b2727b28a38a2605aaac33d262b388d"
+            },
+            "after": {
+              "policy0ScalingMaxFreqKHz": 2400000,
+              "policy6ScalingMaxFreqKHz": 1689600,
+              "logSha256": "6b22db4d579cc7172653d434547cabd7a7b2e9462cbf4d644f34de0b04688835"
+            }
+          },
+          "medians": [
+            {
+              "name": "small",
+              "mode": "serial",
+              "n": 3,
+              "medianWallNs": 74877812,
+              "minWallNs": 74073490,
+              "maxWallNs": 78782916
+            },
+            {
+              "name": "small",
+              "mode": "parallel",
+              "n": 3,
+              "medianWallNs": 44495157,
+              "minWallNs": 42183958,
+              "maxWallNs": 47728959
+            },
+            {
+              "name": "bash",
+              "mode": "serial",
+              "n": 3,
+              "medianWallNs": 61446719,
+              "minWallNs": 58790833,
+              "maxWallNs": 63443437
+            },
+            {
+              "name": "bash",
+              "mode": "parallel",
+              "n": 3,
+              "medianWallNs": 42082917,
+              "minWallNs": 38274687,
+              "maxWallNs": 48340885
+            },
+            {
+              "name": "node",
+              "mode": "serial",
+              "n": 3,
+              "medianWallNs": 431840156,
+              "minWallNs": 428267865,
+              "maxWallNs": 459144375
+            },
+            {
+              "name": "node",
+              "mode": "parallel",
+              "n": 3,
+              "medianWallNs": 298498802,
+              "minWallNs": 297596823,
+              "maxWallNs": 309832292
+            }
+          ],
+          "rows": [
+            ["small","serial",-1,true,2,70688958,9908,3079],
+            ["small","parallel",-1,true,2,42114531,5503,5087],
+            ["bash","serial",-1,true,2,70116250,4007,8044],
+            ["bash","parallel",-1,true,2,47859219,3067,9621],
+            ["node","serial",-1,true,2,431503281,3163,9616],
+            ["node","parallel",-1,true,2,297796615,3676,7129],
+            ["small","serial",0,false,2,74073490,2764,8286],
+            ["small","parallel",0,false,2,47728959,4892,4221],
+            ["bash","serial",0,false,2,61446719,3893,4805],
+            ["bash","parallel",0,false,2,38274687,0,8992],
+            ["node","serial",0,false,2,431840156,3839,6052],
+            ["node","parallel",0,false,2,297596823,371,8390],
+            ["small","serial",1,false,2,74877812,4420,5814],
+            ["small","parallel",1,false,2,44495157,3388,6712],
+            ["bash","serial",1,false,2,58790833,387,12173],
+            ["bash","parallel",1,false,2,48340885,1500,11663],
+            ["node","serial",1,false,2,459144375,4511,6246],
+            ["node","parallel",1,false,2,298498802,661,9213],
+            ["small","serial",2,false,2,78782916,6165,4845],
+            ["small","parallel",2,false,2,42183958,3786,3921],
+            ["bash","serial",2,false,2,63443437,2276,9930],
+            ["bash","parallel",2,false,2,42082917,1333,7373],
+            ["node","serial",2,false,2,428267865,0,9559],
+            ["node","parallel",2,false,2,309832292,3524,5147]
+          ]
+        },
+        {
+          "id": "2026-12-04T14-19-08-352Z-baseline",
+          "variant": "baseline",
+          "apkSha256": "ba8b2bf25704a64eaffbc28dbad8a73c5edcfc2c881d27a7d9ba8342dae10173",
+          "qaSha256": "e6eadea2ba5d8ab34691013ac1793c8a33c1546567000729edc859c1b551fe11",
+          "checks": 48,
+          "fixtureRemoved": true,
+          "instrumentationPassed": true,
+          "ownedCleanupPassed": true,
+          "readinessPassed": true,
+          "preflight": {
+            "at": "2026-12-04T14:19:11.172Z",
+            "idle": true,
+            "awake": true,
+            "unlocked": true,
+            "observedApkSha256": "ba8b2bf25704a64eaffbc28dbad8a73c5edcfc2c881d27a7d9ba8342dae10173"
+          },
+          "summarySha256": "b8cc8b1038537fa4c32bebd2f562c6dc5ba7b948ac1d40ea2cc7369b2d69bf33",
+          "receiptSha256": "827db7994de6904cece66747f8bcb9cd4e29c67c5e2ff0b1a8eac51a736eac92",
+          "conditions": {
+            "before": {
+              "policy0ScalingMaxFreqKHz": 3072000,
+              "policy6ScalingMaxFreqKHz": 3801600,
+              "logSha256": "6c5f2f9c62866ae952243cbe7232fd701b2727b28a38a2605aaac33d262b388d"
+            },
+            "after": {
+              "policy0ScalingMaxFreqKHz": 2400000,
+              "policy6ScalingMaxFreqKHz": 1689600,
+              "logSha256": "6b22db4d579cc7172653d434547cabd7a7b2e9462cbf4d644f34de0b04688835"
+            }
+          },
+          "medians": [
+            {
+              "name": "small",
+              "mode": "serial",
+              "n": 3,
+              "medianWallNs": 78063229,
+              "minWallNs": 66975990,
+              "maxWallNs": 82682604
+            },
+            {
+              "name": "small",
+              "mode": "parallel",
+              "n": 3,
+              "medianWallNs": 42066458,
+              "minWallNs": 38567292,
+              "maxWallNs": 43528594
+            },
+            {
+              "name": "bash",
+              "mode": "serial",
+              "n": 3,
+              "medianWallNs": 66160572,
+              "minWallNs": 56917188,
+              "maxWallNs": 66178958
+            },
+            {
+              "name": "bash",
+              "mode": "parallel",
+              "n": 3,
+              "medianWallNs": 45302500,
+              "minWallNs": 44508594,
+              "maxWallNs": 47181302
+            },
+            {
+              "name": "node",
+              "mode": "serial",
+              "n": 3,
+              "medianWallNs": 653269479,
+              "minWallNs": 644948073,
+              "maxWallNs": 660698750
+            },
+            {
+              "name": "node",
+              "mode": "parallel",
+              "n": 3,
+              "medianWallNs": 408198594,
+              "minWallNs": 404725000,
+              "maxWallNs": 409621719
+            }
+          ],
+          "rows": [
+            ["small","serial",-1,true,2,67190157,7215,5275],
+            ["small","parallel",-1,true,2,41043281,6250,3079],
+            ["bash","serial",-1,true,2,52621614,1093,10632],
+            ["bash","parallel",-1,true,2,40079688,3131,5439],
+            ["node","serial",-1,true,2,674692031,7919,5939],
+            ["node","parallel",-1,true,2,406060156,910,9836],
+            ["small","serial",0,false,2,66975990,394,8704],
+            ["small","parallel",0,false,2,38567292,882,6305],
+            ["bash","serial",0,false,2,66178958,4185,4775],
+            ["bash","parallel",0,false,2,45302500,1460,8001],
+            ["node","serial",0,false,2,660698750,8318,1378],
+            ["node","parallel",0,false,2,409621719,5728,2574],
+            ["small","serial",1,false,2,82682604,1879,8514],
+            ["small","parallel",1,false,2,43528594,516,9135],
+            ["bash","serial",1,false,2,56917188,3853,7769],
+            ["bash","parallel",1,false,2,44508594,0,12288],
+            ["node","serial",1,false,2,644948073,0,9693],
+            ["node","parallel",1,false,2,404725000,0,9370],
+            ["small","serial",2,false,2,78063229,2449,7653],
+            ["small","parallel",2,false,2,42066458,3664,3336],
+            ["bash","serial",2,false,2,66160572,0,11716],
+            ["bash","parallel",2,false,2,47181302,4254,4708],
+            ["node","serial",2,false,2,653269479,5400,4263],
+            ["node","parallel",2,false,2,408198594,3108,5667]
+          ]
+        },
+        {
+          "id": "2026-12-04T14-20-28-859Z-candidate",
+          "variant": "candidate",
+          "apkSha256": "832136622cfc056b233def6d6fb29bde21da2ce4502d68564a4ef25490b71954",
+          "qaSha256": "e6eadea2ba5d8ab34691013ac1793c8a33c1546567000729edc859c1b551fe11",
+          "checks": 48,
+          "fixtureRemoved": true,
+          "instrumentationPassed": true,
+          "ownedCleanupPassed": true,
+          "readinessPassed": true,
+          "preflight": {
+            "at": "2026-12-04T14:20:31.760Z",
+            "idle": true,
+            "awake": true,
+            "unlocked": true,
+            "observedApkSha256": "832136622cfc056b233def6d6fb29bde21da2ce4502d68564a4ef25490b71954"
+          },
+          "summarySha256": "b8fd2f6940b3afa9860f75df2bed51eda97f8a2df6509b99c7ed5933ada97a70",
+          "receiptSha256": "39473371dcfaab256e6d7f72a0eee973dbf32b81d830665de3c8410e7223eb16",
+          "conditions": {
+            "before": {
+              "policy0ScalingMaxFreqKHz": 2400000,
+              "policy6ScalingMaxFreqKHz": 3801600,
+              "logSha256": "d6dc3f1a05c8cd86b1f82bd109a2000eb4946b1d02dbe3bb637bdd5ab5ffa4b4"
+            },
+            "after": {
+              "policy0ScalingMaxFreqKHz": 2400000,
+              "policy6ScalingMaxFreqKHz": 1689600,
+              "logSha256": "6b22db4d579cc7172653d434547cabd7a7b2e9462cbf4d644f34de0b04688835"
+            }
+          },
+          "medians": [
+            {
+              "name": "small",
+              "mode": "serial",
+              "n": 3,
+              "medianWallNs": 74380417,
+              "minWallNs": 68217969,
+              "maxWallNs": 79614896
+            },
+            {
+              "name": "small",
+              "mode": "parallel",
+              "n": 3,
+              "medianWallNs": 44632032,
+              "minWallNs": 43576875,
+              "maxWallNs": 46335312
+            },
+            {
+              "name": "bash",
+              "mode": "serial",
+              "n": 3,
+              "medianWallNs": 66596458,
+              "minWallNs": 57240937,
+              "maxWallNs": 74327083
+            },
+            {
+              "name": "bash",
+              "mode": "parallel",
+              "n": 3,
+              "medianWallNs": 38876718,
+              "minWallNs": 33805937,
+              "maxWallNs": 49000990
+            },
+            {
+              "name": "node",
+              "mode": "serial",
+              "n": 3,
+              "medianWallNs": 425599688,
+              "minWallNs": 409496979,
+              "maxWallNs": 434900625
+            },
+            {
+              "name": "node",
+              "mode": "parallel",
+              "n": 3,
+              "medianWallNs": 306943125,
+              "minWallNs": 302639010,
+              "maxWallNs": 311725312
+            }
+          ],
+          "rows": [
+            ["small","serial",-1,true,2,66590052,3014,9048],
+            ["small","parallel",-1,true,2,38889063,5234,4370],
+            ["bash","serial",-1,true,2,65331250,1759,9076],
+            ["bash","parallel",-1,true,2,41560625,6510,3690],
+            ["node","serial",-1,true,2,428343438,1980,9633],
+            ["node","parallel",-1,true,2,305467760,5105,6845],
+            ["small","serial",0,false,2,68217969,3266,5800],
+            ["small","parallel",0,false,2,43576875,112,8583],
+            ["bash","serial",0,false,2,66596458,0,9157],
+            ["bash","parallel",0,false,2,33805937,29,7233],
+            ["node","serial",0,false,2,409496979,296,9148],
+            ["node","parallel",0,false,2,311725312,3167,5371],
+            ["small","serial",1,false,2,74380417,3556,6324],
+            ["small","parallel",1,false,2,46335312,1507,8781],
+            ["bash","serial",1,false,2,74327083,3193,9422],
+            ["bash","parallel",1,false,2,49000990,1494,12090],
+            ["node","serial",1,false,2,425599688,4419,5367],
+            ["node","parallel",1,false,2,302639010,7235,2221],
+            ["small","serial",2,false,2,79614896,348,9026],
+            ["small","parallel",2,false,2,44632032,1849,5493],
+            ["bash","serial",2,false,2,57240937,5751,4821],
+            ["bash","parallel",2,false,2,38876718,0,7313],
+            ["node","serial",2,false,2,434900625,1026,7989],
+            ["node","parallel",2,false,2,306943125,5211,2927]
+          ]
+        }
+      ],
+      "pooledCandidateMedians": [
+        {
+          "name": "small",
+          "mode": "serial",
+          "n": 6,
+          "medianWallNs": 74629114.5,
+          "minWallNs": 68217969,
+          "maxWallNs": 79614896,
+          "baselineMedianWallNs": 78063229,
+          "changePercent": -4.3991448265610416
+        },
+        {
+          "name": "small",
+          "mode": "parallel",
+          "n": 6,
+          "medianWallNs": 44563594.5,
+          "minWallNs": 42183958,
+          "maxWallNs": 47728959,
+          "baselineMedianWallNs": 42066458,
+          "changePercent": 5.936170095423776
+        },
+        {
+          "name": "bash",
+          "mode": "serial",
+          "n": 6,
+          "medianWallNs": 62445078,
+          "minWallNs": 57240937,
+          "maxWallNs": 74327083,
+          "baselineMedianWallNs": 66160572,
+          "changePercent": -5.615873454056597
+        },
+        {
+          "name": "bash",
+          "mode": "parallel",
+          "n": 6,
+          "medianWallNs": 40479817.5,
+          "minWallNs": 33805937,
+          "maxWallNs": 49000990,
+          "baselineMedianWallNs": 45302500,
+          "changePercent": -10.64551073340323
+        },
+        {
+          "name": "node",
+          "mode": "serial",
+          "n": 6,
+          "medianWallNs": 430054010.5,
+          "minWallNs": 409496979,
+          "maxWallNs": 459144375,
+          "baselineMedianWallNs": 653269479,
+          "changePercent": -34.16897248003836
+        },
+        {
+          "name": "node",
+          "mode": "parallel",
+          "n": 6,
+          "medianWallNs": 304791067.5,
+          "minWallNs": 297596823,
+          "maxWallNs": 311725312,
+          "baselineMedianWallNs": 408198594,
+          "changePercent": -25.33265131726544
+        }
+      ],
+      "baselineMeasuredSamplesPerProgramMode": 3,
+      "candidateMeasuredSamplesPerProgramMode": 6,
+      "percentageInterpretation": "Descriptive differences within these samples only, not stable population improvement estimates"
+    },
+    "excluded": [
+      {
+        "evidenceId": "exec-runs/2026-12-04T13-46-14-447Z-candidate",
+        "reason": "Failed preflight",
+        "summarySha256": "fc70f19aff73066d0faaa81435e4b6d1e4afdaba2228a6b5463cc84212bff817",
+        "noMeasuredReceipt": true
+      }
+    ],
+    "limitations": ["One phone; three formal rows per case per batch; no statistical significance or cross-device guarantee","All final batches ended at policy0 2400000 and policy6 1689600 kHz scaling_max_freq; C2 also began with policy0 already limited. No claim of equal sustained frequency or known throttling onset/cause","Node candidate ranges are below baseline in these final samples, but final APK is an integrated artifact; these are whole-child-launch measurements, not isolated ELF copy timing","Small commands and Bash show mixed/no reliably generalizable improvement; final small/parallel pooled candidate is slower than its baseline","Do not infer model response latency, plugin end-to-end latency, top-level Node startup or unchanged memory consumption from this benchmark"]
+  },
+  "preservation": {
+    "originalEvidenceRoot": "E:/project/some-idea/.tmp/runtime-remaining-20261204",
+    "historicalRowsAndFailedReceiptsRetained": true,
+    "onlyOwnedTemporaryWorkspacesCleaned": true,
+    "persistentExecutionHistoryRetained": true,
+    "failedDiagnosticPreparations": ["v1 repacked APK rejected by Android because resources.arsc compression changed; corrected v2 preserved methods/alignment","Initial diagnostic QA incorrectly required /usr/bin/env to be ELF; local image contains a 41-byte Bash wrapper. Corrected QA uses Bash export and two direct pending ELF exec replacements. Neither failure is counted as a runtime regression."]
+  }
+}

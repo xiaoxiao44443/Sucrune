@@ -3049,24 +3049,31 @@ static int prepare_stack(struct shell_state *s, size_t argc, const char *const *
 static void problem(struct shell_state *s, const char *stage, const char *message, int error) {
     s->stage = stage; s->message = message; s->error = error;
 }
-static int linux_image_bytes(struct shell_state *s, const char *path, unsigned int index, void **bytes, size_t *size) {
+static int linux_image_bytes(struct shell_state *s, const char *path, unsigned int index,
+                             struct sucrune_image_bytes *image) {
     if (s->exec_pending) {
-        *bytes = s->pending.images[index];
-        *size = s->pending.image_sizes[index];
+        if (s->pending.images[index] == NULL) return ENOEXEC;
+        *image = (struct sucrune_image_bytes){s->pending.images[index], s->pending.image_sizes[index], SUCRUNE_IMAGE_HEAP};
         s->pending.images[index] = NULL;
-        return *bytes == NULL ? ENOEXEC : 0;
+        return 0;
     }
     if (s->inherited != NULL)
-        return sucrune_exec_read_snapshot(index == 0U ? s->inherited->image_fd : s->inherited->interp_fd, bytes, size);
-    return index == 0U ? snapshot_program(s, path, bytes, size) : snapshot_file(s, path, bytes, size, NULL);
+        return sucrune_exec_read_snapshot(index == 0U ? s->inherited->image_fd : s->inherited->interp_fd, image);
+    void *bytes = NULL; size_t size = 0;
+    int error = index == 0U ? snapshot_program(s, path, &bytes, &size) : snapshot_file(s, path, &bytes, &size, NULL);
+    if (error == 0) *image = (struct sucrune_image_bytes){bytes, size, SUCRUNE_IMAGE_HEAP};
+    return error;
 }
 static int load_linux_image(struct shell_state *s, const char *path) {
-    void *bytes = NULL; size_t size = 0;
-    int error = linux_image_bytes(s, path, 0, &bytes, &size);
+    struct sucrune_image_bytes bytes = {0};
+    int error = linux_image_bytes(s, path, 0, &bytes);
     if (error != 0) { problem(s, "linux_snapshot", "Cannot read project ELF.", error); return -1; }
     struct sucrune_linux_plan plan;
-    enum sucrune_elf_error valid = sucrune_linux_validate(bytes, size, (size_t)s->page, &plan);
-    if (valid != SUCRUNE_ELF_OK) { free(bytes); problem(s, "linux_elf", sucrune_elf_error_message(valid), ENOEXEC); return -1; }
+    enum sucrune_elf_error valid = sucrune_linux_validate(bytes.data, bytes.size, (size_t)s->page, &plan);
+    if (valid != SUCRUNE_ELF_OK) {
+        (void)sucrune_exec_release_image(&bytes);
+        problem(s, "linux_elf", sucrune_elf_error_message(valid), ENOEXEC); return -1;
+    }
     if (!s->exec_pending) {
         error = sucrune_space_init(&s->space, (size_t)64U * 1024U * 1024U * 1024U, (size_t)s->page);
         if (error == 0 && s->linux_allow_rwx) error = sucrune_space_set_rwx_policy(&s->space, 1);
@@ -3077,25 +3084,33 @@ static int load_linux_image(struct shell_state *s, const char *path) {
             error = sucrune_space_init_exact(&s->fixed_space, plan.load.virtual_base, plan.load.image_size, (size_t)s->page);
         target = &s->fixed_space;
     }
-    if (error != 0) { free(bytes); problem(s, "linux_reserve", "Cannot reserve Linux guest address space.", -error); return -1; }
-    valid = sucrune_linux_map(bytes, size, &plan, target, &s->image);
-    free(bytes); bytes = NULL;
-    if (valid != SUCRUNE_ELF_OK) { problem(s, "linux_map", sucrune_elf_error_message(valid), errno); return -1; }
+    if (error != 0) {
+        (void)sucrune_exec_release_image(&bytes);
+        problem(s, "linux_reserve", "Cannot reserve Linux guest address space.", -error); return -1;
+    }
+    valid = sucrune_linux_map(bytes.data, bytes.size, &plan, target, &s->image);
+    int map_error = errno;
+    error = sucrune_exec_release_image(&bytes);
+    if (valid != SUCRUNE_ELF_OK) { problem(s, "linux_map", sucrune_elf_error_message(valid), map_error); return -1; }
+    if (error != 0) { problem(s, "linux_snapshot_cleanup", "Cannot release project ELF input.", error); return -1; }
     s->linux_entry = s->image.entry;
     if (!s->exec_pending && s->inherited!=NULL && (s->inherited->interp_fd>=0)!=(plan.interpreter[0]!='\0')) {
         problem(s,"linux_interpreter","Inherited interpreter snapshot does not match the ELF.",ENOEXEC); return -1;
     }
     if (plan.interpreter[0] != '\0') {
-        error = linux_image_bytes(s, plan.interpreter, 1, &bytes, &size);
+        error = linux_image_bytes(s, plan.interpreter, 1, &bytes);
         if (error != 0) { problem(s, "linux_interpreter", "Cannot read the requested Linux interpreter.", error); return -1; }
         struct sucrune_linux_plan interpreter;
-        valid = sucrune_linux_validate(bytes, size, (size_t)s->page, &interpreter);
+        valid = sucrune_linux_validate(bytes.data, bytes.size, (size_t)s->page, &interpreter);
         if (valid != SUCRUNE_ELF_OK || interpreter.load.fixed_address || interpreter.interpreter[0] != '\0') {
-            free(bytes); problem(s, "linux_interpreter", "Interpreter must be a valid ET_DYN without PT_INTERP.", ENOEXEC); return -1;
+            (void)sucrune_exec_release_image(&bytes);
+            problem(s, "linux_interpreter", "Interpreter must be a valid ET_DYN without PT_INTERP.", ENOEXEC); return -1;
         }
-        valid = sucrune_linux_map(bytes, size, &interpreter, &s->space, &s->interpreter);
-        free(bytes);
-        if (valid != SUCRUNE_ELF_OK) { problem(s, "linux_interpreter_map", sucrune_elf_error_message(valid), errno); return -1; }
+        valid = sucrune_linux_map(bytes.data, bytes.size, &interpreter, &s->space, &s->interpreter);
+        map_error = errno;
+        error = sucrune_exec_release_image(&bytes);
+        if (valid != SUCRUNE_ELF_OK) { problem(s, "linux_interpreter_map", sucrune_elf_error_message(valid), map_error); return -1; }
+        if (error != 0) { problem(s, "linux_snapshot_cleanup", "Cannot release interpreter ELF input.", error); return -1; }
         s->linux_entry = s->interpreter.entry;
     }
     int64_t trampoline = sucrune_space_map(&s->space, 0U, (size_t)s->page, 0U, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS);

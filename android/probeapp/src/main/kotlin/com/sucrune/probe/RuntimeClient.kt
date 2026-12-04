@@ -148,6 +148,11 @@ class RuntimeClient private constructor(private val context: Context) {
     fun writeFile(id: String, path: String, content: ByteArray): JSONObject = core("file.write",
         JSONObject().put("env_id", id).put("path", path)
             .put("content_base64", Base64.encodeToString(content, Base64.NO_WRAP))) as JSONObject
+    /** Refreshes a private static asset. Returns false only when live bytes and file metadata already match.
+     * Ordinary writeFile always publishes a fresh file; this explicit operation may retain its mtime. */
+    fun ensureFile(id: String, path: String, content: ByteArray): Boolean = (core("file.ensure",
+        JSONObject().put("env_id", id).put("path", path)
+            .put("content_base64", Base64.encodeToString(content, Base64.NO_WRAP))) as JSONObject).getBoolean("changed")
     fun readFile(id: String, path: String): ByteArray = Base64.decode((core("file.read",
         JSONObject().put("env_id", id).put("path", path)) as JSONObject).getString("content_base64"), Base64.DEFAULT)
     /** Streams a bounded file into the project. The caller retains ownership of input. */
@@ -217,6 +222,10 @@ class RuntimeClient private constructor(private val context: Context) {
         JSONObject().put("env_id", id).put("path", path)) as JSONObject
     fun listExecutions(envId: String? = null): JSONArray = core("exec.list",
         JSONObject().apply { if (envId != null) put("env_id", envId) }) as JSONArray
+    /** Explicit host retention policy; call on a background thread after startup. */
+    fun pruneExecutions(maxAgeMillis: Long, maxRecords: Int, minAgeMillis: Long): JSONObject = core("exec.prune",
+        JSONObject().put("max_age_ms", maxAgeMillis).put("max_records", maxRecords)
+            .put("min_age_ms", minAgeMillis)) as JSONObject
     fun listPrograms(): JSONArray = JSONArray(NativeProbe.listPrograms())
 
     /** Returns after reserving the environment; execution and startup are asynchronous. */
@@ -431,6 +440,16 @@ class RuntimeClient private constructor(private val context: Context) {
                 .put("stop_reason", execution.stopReason).put("binder_death_confirmed", execution.dead)
                 .put("stdin_feeder_completed", execution.stdinDone.count == 0L)
                 .apply { inputStatus(execution, this) })
+    }
+
+    /** Durable execution state only. Running is not a process health or cleanup-completion assertion. */
+    fun getExecutionState(id: String): String {
+        val state = (core("exec.get", JSONObject().put("execution_id", id)) as JSONObject).getString("state")
+        if (state != "running") return state
+        val present = synchronized(sessionsLock) { sessions.containsKey(id) }
+        // Match getExecution: finalization can remove the live session after the first durable read.
+        return if (present) state else
+            (core("exec.get", JSONObject().put("execution_id", id)) as JSONObject).getString("state")
     }
 
     /** Aggregate output is persisted; cursors are live-session byte events, not process resumption. */

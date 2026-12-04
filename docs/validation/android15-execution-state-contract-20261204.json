@@ -1,0 +1,155 @@
+{
+  "schema_version": 1,
+  "kind": "android-execution-state-contract",
+  "date": "2026-12-04",
+  "status": "passed",
+  "scope": {
+    "api": "RuntimeClient.getExecutionState(String): String",
+    "target_package": "com.sucrune.probe",
+    "device": "Android 15 ARM64",
+    "identity": "ordinary non-debuggable validation App with real isolated bundled Shell workers",
+    "implementation": "Production RuntimeClient and durable core; assertions added to existing AndroidTest lifecycle/recovery cases, no copied getter implementation"
+  },
+  "counts": {
+    "source_assertion_sites": 8,
+    "test_groups": 12,
+    "passed": 12,
+    "failed": 0,
+    "note": "Assertion sites and test groups are different counts; do not add them or treat repeated helper calls as independent tests."
+  },
+  "apks": {
+    "probe": {
+      "name": "probeapp-validation.apk",
+      "sha256": "c1fe8693b6471fc4196452c48828873905d21c4905f2c0a935fab87f8aeca012"
+    },
+    "tests": {
+      "name": "probeapp-validation-androidTest.apk",
+      "sha256": "a9e67d6aa72475d2906efaedfd105034914cf73cb76eb336e763c6e0612a018a"
+    }
+  },
+  "sources": {
+    "runtime_client": {
+      "path": "android/probeapp/src/main/kotlin/com/sucrune/probe/RuntimeClient.kt",
+      "sha256": "027e31f797670e5976322d1829604ef59438c514ca599d644254381a11867b14"
+    },
+    "runtime_tests": {
+      "path": "android/probeapp/src/androidTest/kotlin/com/sucrune/probe/tests/RuntimeChecks.kt",
+      "sha256": "2e6b37e33ec06f209d2a9c4d03e06c926bc14277481f424537a31d018c00d2d3"
+    },
+    "recovery_tests": {
+      "path": "android/probeapp/src/androidTest/kotlin/com/sucrune/probe/tests/RuntimeRecoveryChecks.kt",
+      "sha256": "7c1c893edab3ca4b398f6b600c1e702a7a032a0bdb84fdbed798df1a3f78061f"
+    }
+  },
+  "assertions": [
+    {
+      "source": "runtime_tests",
+      "line": 94,
+      "contract": "exited after waitFor"
+    },
+    {
+      "source": "runtime_tests",
+      "line": 192,
+      "contract": "timed_out after waitFor"
+    },
+    {
+      "source": "runtime_tests",
+      "line": 204,
+      "contract": "cancelled after immediate cancellation"
+    },
+    {
+      "source": "runtime_tests",
+      "line": 210,
+      "contract": "running after ready marker while sleeping"
+    },
+    {
+      "source": "runtime_tests",
+      "line": 214,
+      "contract": "cancelled after executing cancellation"
+    },
+    {
+      "source": "runtime_tests",
+      "line": 259,
+      "contract": "not_found for valid absent exec_<32hex> ID"
+    },
+    {
+      "source": "recovery_tests",
+      "line": 91,
+      "contract": "running at real recovery checkpoint"
+    },
+    {
+      "source": "recovery_tests",
+      "line": 117,
+      "contract": "lost after actual manager restart"
+    }
+  ],
+  "runs": [
+    {
+      "probe": "runtime",
+      "log": "device-runtime-correct-id.log",
+      "passed": 10,
+      "failed": 0,
+      "expected": 10,
+      "instrumentationCode": -1,
+      "sha256": "54eb81839fc07039d6d9055afd6990855b1e6d3c08f1672821e6171abdcefe5e"
+    },
+    {
+      "probe": "runtime_recovery",
+      "phase": "prepare",
+      "log": "device-recovery-prepare.log",
+      "passed": 1,
+      "failed": 0,
+      "expected": 1,
+      "instrumentationCode": -1,
+      "sha256": "fdb23b486550438e8949b3aa38fbbd22cf22c261913c73252f819f09d69262d2"
+    },
+    {
+      "probe": "runtime_recovery",
+      "phase": "verify",
+      "log": "device-recovery-verify.log",
+      "passed": 1,
+      "failed": 0,
+      "expected": 1,
+      "instrumentationCode": -1,
+      "sha256": "333f61f82dcfb7a9da519a4babd0cb2880823217ab71dbbeb9080b96cc4c745a"
+    }
+  ],
+  "orchestration": {
+    "script": "run-device.ps1",
+    "sha256": "af5ae70577b5c6a6421543f7f70d9d0c4f83b0edc72c553d0b1d416f13fe4cd9",
+    "preinstall_apk_hashes_checked": true,
+    "sequence": [
+      "runtime passed 10/10",
+      "recovery prepare passed 1/1",
+      "force-stop com.sucrune.probe only",
+      "recovery verify passed 1/1"
+    ],
+    "manager_pid_changed": [
+      27141,
+      27237
+    ],
+    "recovery_outcome": "lost/manager_restarted; retained file and project reuse verified; owned environment and recovery receipt removed",
+    "install_mode": "adb install -r; test APK uses -r -t",
+    "no_uninstall_or_pm_clear": true
+  },
+  "known_fixture_correction": {
+    "log": "device-runtime.log",
+    "sha256": "dd02f4d3a8fb4e77d2c8f954cd24bd566cd5ad25de9f6949fcc1afb5a5f17816",
+    "passed": 9,
+    "failed": 1,
+    "reason": "The new not_found assertion supplied a bare UUID. The production ID validator correctly returned invalid_arguments.",
+    "validator": "^exec_[0-9a-f]{32}$",
+    "corrected_expression": "\"exec_\" + UUID.randomUUID().toString().replace(\"-\", \"\")",
+    "production_change_required": false,
+    "original_failure_retained": true
+  },
+  "not_covered": [
+    "Deterministically controlled live-session removal between durable reads",
+    "Real cleanup_pending/persistence_failed fault injection",
+    "Sugar Global worker creation/recreation or mount-change branches",
+    "Linux Node execution chain or arbitrary descendant reclamation",
+    "Performance benefit or timing thresholds"
+  ],
+  "evidence_directory": "E:/project/some-idea/.tmp/runtime-remaining-20261204/state-contract-tests",
+  "review": "Three complete logs independently checked for unique result fields, expected counts, zero failures and exactly one final instrumentation code -1."
+}

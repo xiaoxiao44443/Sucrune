@@ -38,6 +38,9 @@ type request struct {
 	SHA256                string          `json:"sha256,omitempty"`
 	Executable            bool            `json:"executable,omitempty"`
 	ExecutionID           string          `json:"execution_id,omitempty"`
+	MaxAgeMillis          *int64          `json:"max_age_ms,omitempty"`
+	MaxRecords            *int64          `json:"max_records,omitempty"`
+	MinAgeMillis          *int64          `json:"min_age_ms,omitempty"`
 	State                 string          `json:"state,omitempty"`
 	ExitCode              *int            `json:"exit_code,omitempty"`
 	Stdout                string          `json:"stdout,omitempty"`
@@ -96,7 +99,7 @@ func Open(dataDir string) (*Service, error) {
 	}
 	service := &Service{catalog: catalog, root: root,
 		executionStorage: executionStorage{write: atomicWrite, publish: publishExecutionDirectory}}
-	records, err := service.listExecutions("")
+	records, err := service.runningExecutionsForRestart()
 	if err != nil {
 		return nil, err
 	}
@@ -235,7 +238,7 @@ func (s *Service) call(req request) (any, error) {
 			return nil, err
 		}
 		return map[string]any{"env_id": req.EnvID, "deleted": true}, nil
-	case "file.write", "file.read", "file.mkdir", "file.list":
+	case "file.write", "file.ensure", "file.read", "file.mkdir", "file.list":
 		return s.fileCall(req)
 	case "file.import":
 		return s.importFile(req)
@@ -245,6 +248,8 @@ func (s *Service) call(req request) (any, error) {
 		return s.finishExecution(req)
 	case "exec.get":
 		return s.getExecution(req.ExecutionID)
+	case "exec.prune":
+		return s.pruneExecutions(req)
 	case "exec.list":
 		// Historical execution records remain queryable after env.delete.
 		if req.EnvID != "" && !environmentID.MatchString(req.EnvID) {

@@ -16,6 +16,31 @@
 
 fork/exec 快照修复保留；研究 launcher、profiler、FD 槽计数、wait-context、owned-disarm、入口 probe、copy/直接收包等实验不纳入生产。
 
+## ELF 子进程 exec 快照输入
+
+fork/vfork-child 通过 sealed memfd 交给 fresh runner 的 ELF 输入，在原 seals、文件类型和长度校验后，仅当文件 **≥4 MiB** 时尝试只读 `MAP_PRIVATE` 映射。更小的文件直接沿用原 `malloc/pread`；大文件映射被拒绝时也沿用该回退。`SUCRUNE_EXEC_SNAPSHOT_MMAP_MIN` 是内部固定常量，不读取 guest 环境变量或程序名。普通顶层首次 `executePath` 和后续 in-place pending exec 仍持有 HEAP 输入。
+
+4 MiB 是本机测量后的保守适用范围，**不是通用性能交叉点**。早期全文件映射的六批样本中，约123 MB的Node受益，而约1.3 MB的Bash及约203 KB的解释器没有可靠收益，Bash并行还出现小幅退步，因此小文件恢复旧复制路径。这六批属于旧全映射方案的A/B对照，不能与最终阈值版混算。
+
+HEAP/HOST_MAPPING由显式owner区分，不按 `s.inherited` 推断释放方式。映射是host临时只读输入，不登记guest VMA；ELF验证和guest PT_LOAD复制保持不变，进入guest前释放。正式产物无映射marker或stagegate。阈值边界、回退、FD/offset/seals、owner释放失败和guest VMA测试在真实Linux内核通过17300个断言，在Android UID2000 helper通过17298个断言；它们不替代普通App验收。
+
+最终阈值诊断版在普通Sugar App中通过：只有123378856字节Node主文件出现mapped/released两条标记，1346480字节Bash和202912字节解释器未尝试映射；inherited Bash→两次pending exec保留PID/cwd/env、ENOENT后成功exec、FD连续偏移，并完成四项回收屏障和同项目复用。最终**无诊断**整合APK `832136622cfc056b233def6d6fb29bde21da2ce4502d68564a4ef25490b71954` 的两工作区37项验收全部通过。成功映射后、guest进入前取消的stagegate测试使用的是**此前全映射诊断版**：准确child PID已reap、四屏障与复用通过；其123 MB Node分支仍满足最终guard，不能把旧诊断APK说成最终阈值APK。
+
+最终无诊断整合包按B–A–B执行，每个程序/模式每批3个正式样本、另有1个warmup。下表是每行两次子进程启动至stdout/stderr关闭的总耗时中位数（ms），不是单次启动，也不包含顶层Node首次启动：
+
+| 程序 / 模式 | 候选B1 | 基线A | 候选B2 |
+| --- | ---: | ---: | ---: |
+| 42字节 true 脚本 / 串行两次 | 74.878 | 78.063 | 74.380 |
+| 42字节 true 脚本 / 并行两次 | 44.495 | 42.066 | 44.632 |
+| Bash / 串行两次 | 61.447 | 66.161 | 66.596 |
+| Bash / 并行两次 | 42.083 | 45.303 | 38.877 |
+| Node / 串行两次 | 431.840 | 653.269 | 425.600 |
+| Node / 并行两次 | 298.499 | 408.199 | 306.943 |
+
+每个程序/模式，基线A仅3个、候选B合并仅6个原始正式样本。仅就这组样本，Node串行合并中位数为430.054 ms，基线为653.269 ms；并行为304.791 ms，基线为408.199 ms。合并中位数来自原始行，不是对两批中位数取平均，也不代表稳定总体收益。小命令与Bash没有可推广的统一收益，true脚本并行的候选合并中位数44.564 ms反而高于基线42.066 ms。最终APK还包含同期其他已验证运行时变更；这些是完整子进程测量，不是ELF复制阶段的单独耗时，也不是DSH或模型响应速度。
+
+三批结束时记录的policy0/policy6 `scaling_max_freq` 均为2400000/1689600 kHz；B1和A开始为3072000/3801600，B2开始为2400000/3801600。只有批次边界读数，无法证明运行期间同频或确定限制出现的时刻/原因。结果限于一台Android 15 ARM64手机与这些少量样本，不作统计显著性或跨设备保证。完整APK/source/hash、9批原始rows和频率条件、版本分开的App诊断及验收见[ELF快照验证记录](validation/android15-elf-snapshot-20261204.json)。
+
 ## 构建默认与可选调度
 
 | 构建选项 | 默认 | 含义 |

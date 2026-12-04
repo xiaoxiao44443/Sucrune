@@ -91,6 +91,7 @@ internal class RuntimeChecks(private val instrumentation: Instrumentation,
         val record = client.waitFor(id, 25_000)
         check(record.getString("execution_id") == id && record.getInt("schema_version") == 1)
         check(record.getString("state") == "exited") { record.toString() }
+        check(client.getExecutionState(id) == "exited") { "State-only lookup lost durable completion" }
         check(record.getInt("exit_code") == expectedExit) { record.toString() }
         evidence(record)
         val native = record.getJSONObject("result").getJSONObject("native")
@@ -188,6 +189,7 @@ internal class RuntimeChecks(private val instrumentation: Instrumentation,
         waitUntil(id) { it.optJSONObject("runtime")?.optString("phase") == "executing" }
         val result = client.waitFor(id, 10_000)
         check(result.getString("state") == "timed_out") { result.toString() }
+        check(client.getExecutionState(id) == "timed_out") { "State-only lookup lost timeout reason" }
         evidence(result)
         check(result.getString("stdout").contains("timeout-start"))
         check(completed(start(env, "echo after-timeout")).getString("stdout") == "after-timeout\n")
@@ -199,14 +201,17 @@ internal class RuntimeChecks(private val instrumentation: Instrumentation,
         check(client.cancel(early))
         val earlyResult = client.waitFor(early, 10_000)
         check(earlyResult.getString("state") == "cancelled") { earlyResult.toString() }
+        check(client.getExecutionState(early) == "cancelled") { "State-only lookup lost early cancellation" }
         val earlyEvidence = earlyResult.getJSONObject("result")
         check(earlyEvidence.getBoolean("output_drained") && earlyEvidence.getBoolean("broker_cleanup_confirmed"))
         check(earlyEvidence.getBoolean("binder_death_confirmed") || earlyEvidence.getBoolean("worker_never_started"))
         val id = start(env, "echo cancel-start; sleep 30", 60_000)
         waitUntil(id) { it.getString("stdout").contains("cancel-start") }
+        check(client.getExecutionState(id) == "running") { "State-only lookup disagrees for the ready sleeping execution" }
         check(client.cancel(id))
         val result = client.waitFor(id, 10_000)
         check(result.getString("state") == "cancelled") { result.toString() }
+        check(client.getExecutionState(id) == "cancelled") { "State-only lookup lost executing cancellation" }
         evidence(result)
         check(!client.cancel(id))
         check(completed(start(env, "echo after-cancel")).getString("stdout") == "after-cancel\n")
@@ -251,6 +256,7 @@ internal class RuntimeChecks(private val instrumentation: Instrumentation,
     }
 
     private fun boundaries(env: String): String {
+        expectCode("not_found") { client.getExecutionState("exec_" + UUID.randomUUID().toString().replace("-", "")) }
         expectCode("unsafe_path") { client.writeFile(env, "../escape", byteArrayOf(1)) }
         val denied = completed(start(env, "cat /proc/self/status"), 1)
         check(denied.getString("stdout").isEmpty())
