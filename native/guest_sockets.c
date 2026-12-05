@@ -113,6 +113,24 @@ int sucrune_socket_pair(struct sucrune_local_io *io, int domain, int type,
     }
     guest_fds[0] = output[0]; guest_fds[1] = output[1]; return 0;
 }
+int sucrune_socket_pair_type(int host_fd) {
+    int domain = 0, type = 0;
+    socklen_t size = sizeof(domain);
+    if (getsockopt(host_fd, SOL_SOCKET, SO_DOMAIN, &domain, &size) != 0) return -errno;
+    if (size != sizeof(domain)) return -EIO;
+    if (domain != AF_UNIX) return -ENOTSOCK;
+    size = sizeof(type);
+    if (getsockopt(host_fd, SOL_SOCKET, SO_TYPE, &type, &size) != 0) return -errno;
+    if (size != sizeof(type)) return -EIO;
+    struct sockaddr_un local = {0}, peer = {0};
+    socklen_t local_size = sizeof(local), peer_size = sizeof(peer);
+    if (getsockname(host_fd, (struct sockaddr *)&local, &local_size) != 0 ||
+        getpeername(host_fd, (struct sockaddr *)&peer, &peer_size) != 0) return -errno;
+    if (local_size != offsetof(struct sockaddr_un, sun_path) ||
+        peer_size != offsetof(struct sockaddr_un, sun_path) ||
+        local.sun_family != AF_UNIX || peer.sun_family != AF_UNIX) return -ENOTSUP;
+    return type;
+}
 static int integer_option(int level, int option) {
     if (level == SOL_SOCKET) switch (option) {
         case SO_TYPE: case SO_ERROR: case SO_ACCEPTCONN: case SO_DOMAIN: case SO_PROTOCOL:
@@ -160,21 +178,10 @@ int sucrune_socket_shutdown(struct sucrune_local_io *io, int32_t guest_fd, int h
     if (pin.error != 0) error = pin.error == -ENOTSUP ? -ENOTSOCK : (pin.error < 0 ? pin.error : -EIO);
     else if (pin.host_fd < 0) error = -EBADF;
     else {
-        int domain = 0; socklen_t size = sizeof(domain);
-        if (getsockopt(pin.host_fd, SOL_SOCKET, SO_DOMAIN, &domain, &size) != 0) error = -errno;
-        else if (size != sizeof(domain)) error = -EIO;
-        else if (domain != AF_UNIX) error = -ENOTSOCK;
-        else {
-            struct sockaddr_un local = {0}, peer = {0};
-            socklen_t local_size = sizeof(local), peer_size = sizeof(peer);
-            if (getsockname(pin.host_fd, (struct sockaddr *)&local, &local_size) != 0 ||
-                getpeername(pin.host_fd, (struct sockaddr *)&peer, &peer_size) != 0) error = -errno;
-            else if (local_size != offsetof(struct sockaddr_un, sun_path) ||
-                     peer_size != offsetof(struct sockaddr_un, sun_path) ||
-                     local.sun_family != AF_UNIX || peer.sun_family != AF_UNIX) error = -ENOTSUP;
-            else if (how != SHUT_RD && how != SHUT_WR && how != SHUT_RDWR) error = -EINVAL;
-            else if (shutdown(pin.host_fd, how) != 0) error = -errno;
-        }
+        int type = sucrune_socket_pair_type(pin.host_fd);
+        if (type < 0) error = type;
+        else if (how != SHUT_RD && how != SHUT_WR && how != SHUT_RDWR) error = -EINVAL;
+        else if (shutdown(pin.host_fd, how) != 0) error = -errno;
     }
     io->ops.release_many(io->context, SUCRUNE_LOCAL_RETAINED_WAIT, &pin, 1U);
     return error;

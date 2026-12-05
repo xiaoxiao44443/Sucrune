@@ -26,6 +26,19 @@ internal fun nodeProcWorkflowCases(execute: (List<String>) -> JSONObject): List<
               return fs.readdirSync('/proc', {withFileTypes:true}).filter(e => /^[0-9]+$/.test(e.name))
                 .map(e => {assert.ok(e.isDirectory());return Number(e.name)}).sort((a,b)=>a-b);
             }
+            function uptime() {
+              let text;
+              try { text = fs.readFileSync('/proc/uptime', 'utf8') }
+              catch (error) {
+                assert.equal(error.code, 'EACCES', 'read /proc/uptime');
+                return {readable:false,platform_error:error.code};
+              }
+              assert.match(text, /^\d+(?:\.\d+)?[ \t]+\d+(?:\.\d+)?\n$/, '/proc/uptime format');
+              const [seconds,idle] = text.trim().split(/\s+/).map(Number);
+              assert.ok(Number.isFinite(seconds) && seconds >= 0 && Number.isFinite(idle) && idle >= 0,
+                '/proc/uptime counters');
+              return {readable:true,seconds,idle};
+            }
             async function run() {
               const self = record('/proc/self/stat');
               let rootMode = -1, rootErrno = 0, listCount = -1, listErrno = 0;
@@ -42,9 +55,10 @@ internal fun nodeProcWorkflowCases(execute: (List<String>) -> JSONObject): List<
               assert.equal(rootMode & 0o170000,0o040000,'stat /proc mode '+rootMode);
               assert.equal(listErrno,0,'readdir /proc errno '+listErrno);
               assert.deepEqual(pids(), [self.pid]);
-              for (const path of ['/proc/1/stat','/proc/self/mem','/proc/self/fd/0','/proc/self/task','/proc/uptime'])
-                assert.throws(() => fs.readFileSync(path), {code:'ENOENT'});
-              assert.throws(() => fs.openSync('/proc/self/stat','w'), {code:'EROFS'});
+              for (const path of ['/proc/1/stat','/proc/self/mem','/proc/self/fd/0','/proc/self/task'])
+                assert.throws(() => fs.readFileSync(path), {code:'ENOENT'}, path);
+              const uptimeResult = uptime();
+              assert.throws(() => fs.openSync('/proc/self/stat','w'), {code:'EROFS'}, 'write /proc/self/stat');
               const child = spawn('/usr/bin/node', ['-e', "process.stdin.resume();process.stdout.write('READY\\n')"],
                 {stdio:['pipe','pipe','inherit']});
               const done = new Promise((ok,fail)=>{child.once('error',fail);child.once('close',(code,signal)=>ok({code,signal}))});
@@ -63,8 +77,8 @@ internal fun nodeProcWorkflowCases(execute: (List<String>) -> JSONObject): List<
               } finally { child.stdin.end() }
               assert.deepEqual(await done,{code:0,signal:null});
               assert.deepEqual(pids(), [self.pid]);
-              assert.throws(()=>record('/proc/'+childPid+'/stat'),{code:'ENOENT'});
-              console.log(JSON.stringify({pid:self.pid,child:childPid,owned_stat:true,reaped:true}));
+              assert.throws(()=>record('/proc/'+childPid+'/stat'),{code:'ENOENT'}, '/proc/'+childPid+'/stat after wait');
+              console.log(JSON.stringify({pid:self.pid,child:childPid,owned_stat:true,reaped:true,uptime:uptimeResult}));
             }
             run().catch(e=>{console.error(String(e));process.exitCode=1});
         """.trimIndent()
@@ -76,7 +90,15 @@ internal fun nodeProcWorkflowCases(execute: (List<String>) -> JSONObject): List<
         check(evidence.getInt("pid") == native.getInt("runner_pid") &&
             evidence.getInt("child") > 0 && evidence.getInt("child") != evidence.getInt("pid") &&
             evidence.getBoolean("owned_stat") && evidence.getBoolean("reaped"))
-        "Original Node read real self/child stat, enumerated owned PIDs, rejected writes/foreign paths and lost access after wait"
+        val uptime = evidence.getJSONObject("uptime")
+        val uptimeResult = if (uptime.getBoolean("readable")) {
+            check(uptime.getDouble("seconds") >= 0 && uptime.getDouble("idle") >= 0)
+            "uptime returned valid counters"
+        } else {
+            check(uptime.getString("platform_error") == "EACCES")
+            "uptime reading unavailable: Android EACCES (platform limitation)"
+        }
+        "Original Node read real self/child stat, enumerated owned PIDs, rejected writes/foreign paths and lost access after wait; $uptimeResult"
     }, "linux_node_owned_child_kill_wait" to {
         val script = """
             'use strict';

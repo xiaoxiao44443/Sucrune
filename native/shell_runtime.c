@@ -1110,8 +1110,8 @@ static int64_t descriptor_fcntl(struct shell_state *s, const uint64_t args[6]) {
     return 0;
 }
 
-/* The broker owns a nonblocking socket. A guest blocking call sleeps on
- * the same open description without stopping the other guest threads. */
+/* Message I/O makes nonblocking attempts even on blocking local sockets.
+ * Sleep on that same description without stopping other guest threads. */
 static int wait_stream_ready(struct shell_state *s, uint64_t fd, struct sucrune_fd_resource *resource, short events) {
     int held = sucrune_fds_hold(&s->descriptors, fd);
     if (held < 0) return held;
@@ -1167,13 +1167,18 @@ static int guest_message_vectors(struct shell_state *s, const struct sucrune_arm
 static int64_t guest_stream_message(struct shell_state *s, int operation, uint64_t *args,
         const struct sucrune_arm64_msghdr *vector_request) {
     bool receiving = operation == 212;
-    int allowed = MSG_DONTWAIT | (receiving ? MSG_PEEK : MSG_NOSIGNAL | MSG_MORE);
+    struct sucrune_fd_resource *resource = sucrune_fds_get(&s->descriptors, args[0]);
+    if (resource == NULL) return -EBADF;
+    if (resource->kind != SUCRUNE_FD_LOCAL) return -ENOTSOCK;
+    bool local = sucrune_guest_network_type(&s->network, resource->handle) != SOCK_STREAM;
+    if (local) {
+        int type = sucrune_socket_pair_type(resource->handle);
+        if (type < 0) return type;
+        if (type != SOCK_STREAM) return -EOPNOTSUPP;
+    }
+    int allowed = MSG_DONTWAIT | (receiving ? MSG_PEEK | (local ? MSG_CMSG_CLOEXEC : 0) : MSG_NOSIGNAL | MSG_MORE);
     if ((args[2] & ~(uint64_t)allowed) != 0U) return -EOPNOTSUPP;
     for (;;) {
-        struct sucrune_fd_resource *resource = sucrune_fds_get(&s->descriptors, args[0]);
-        if (resource == NULL) return -EBADF;
-        if (resource->kind != SUCRUNE_FD_LOCAL ||
-            sucrune_guest_network_type(&s->network, resource->handle) != SOCK_STREAM) return -ENOTSOCK;
         struct sucrune_arm64_msghdr wire;
         if (vector_request != NULL) wire = *vector_request;
         else {
@@ -1181,7 +1186,11 @@ static int64_t guest_stream_message(struct shell_state *s, int operation, uint64
                 (receiving && !guest_memory(s, (uintptr_t)args[1], sizeof(wire), true))) return -EFAULT;
             copy_bytes((unsigned char *)&wire, (const void *)(uintptr_t)args[1], sizeof(wire));
         }
-        if (wire.name || wire.name_length || wire.control || wire.control_length) return -EOPNOTSUPP;
+        if (wire.name || wire.name_length) return -EOPNOTSUPP;
+        if (wire.control_length != 0U) {
+            if (!receiving || !local) return -EOPNOTSUPP;
+            if (!guest_memory(s, (uintptr_t)wire.control, (size_t)wire.control_length, true)) return -EFAULT;
+        }
         struct iovec vectors[1024];
         uint64_t total;
         int checked = guest_message_vectors(s, &wire, receiving, vectors, &total);
@@ -1192,14 +1201,31 @@ static int64_t guest_stream_message(struct shell_state *s, int operation, uint64
             sendmsg(resource->handle, &message, flags | MSG_NOSIGNAL);
         if (result >= 0) {
             if (receiving && vector_request == NULL) {
-                uint32_t flags_out = (uint32_t)message.msg_flags;
-                copy_bytes((unsigned char *)(uintptr_t)args[1] + offsetof(struct sucrune_arm64_msghdr, flags),
-                    (const unsigned char *)&flags_out, sizeof(flags_out));
+                /* Receive capacity is not a request to import host handles.
+                 * No host control buffer is supplied: ancillary data is
+                 * discarded by the kernel (with MSG_CTRUNC), never published
+                 * as guest FDs. Preserve that real flag and report no control. */
+                wire.name_length = 0U;
+                wire.control_length = 0U;
+                wire.flags = (uint32_t)message.msg_flags;
+                unsigned char *output = (void *)(uintptr_t)args[1];
+                copy_bytes(output + offsetof(struct sucrune_arm64_msghdr, name_length),
+                    (const unsigned char *)&wire.name_length, sizeof(wire.name_length));
+                copy_bytes(output + offsetof(struct sucrune_arm64_msghdr, control_length),
+                    (const unsigned char *)&wire.control_length, sizeof(wire.control_length));
+                copy_bytes(output + offsetof(struct sucrune_arm64_msghdr, flags),
+                    (const unsigned char *)&wire.flags, sizeof(wire.flags));
             }
             return result;
         }
         int error = errno;
-        if (error != EAGAIN || (args[2] & MSG_DONTWAIT) || (resource->status_flags & O_NONBLOCK)) return -error;
+        if (error != EAGAIN || (args[2] & MSG_DONTWAIT)) return -error;
+        /* Local F_SETFL/FIONBIO update the kernel OFD, also across fork/dup.
+         * Only network descriptors retain a virtual blocking status because
+         * their broker-owned kernel sockets are permanently nonblocking. */
+        int status = local ? fcntl(resource->handle, F_GETFL) : resource->status_flags;
+        if (status < 0) return -errno;
+        if (status & O_NONBLOCK) return -error;
         /* wait_stream_ready pins the description and releases state_lock.
          * Re-read and validate all guest pointers before another attempt. */
         int ready = wait_stream_ready(s, args[0], resource, receiving ? POLLIN : POLLOUT);
@@ -1694,7 +1720,7 @@ retry_stream_data:
             struct sucrune_fd_resource *resource = sucrune_fds_get(&s->descriptors, args[0]);
             if (resource == NULL) return -EBADF;
             if (operation != 269 && resource->kind == SUCRUNE_FD_LOCAL &&
-                sucrune_guest_network_type(&s->network, resource->handle) == SOCK_STREAM)
+                sucrune_guest_network_type(&s->network, resource->handle) != SOCK_DGRAM)
                 return guest_stream_message(s, operation, args, NULL);
             return guest_datagram(s, operation, args, NULL);
         }

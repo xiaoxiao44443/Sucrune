@@ -1,0 +1,402 @@
+{
+  "schema_version": 1,
+  "checked_at_utc": "2026-12-05T05:24:43Z",
+  "scope": "Ordinary anonymous AF_UNIX SOCK_STREAM messages for native guest and unmodified Node child_process.fork; foreground Android Probe validation, not model/Agent acceptance or installed Sugar application validation.",
+  "source_base_commit": "db4b775500ec087b7f8be7e43929a1901273e359",
+  "source_state": "Uncommitted IPC implementation identified by hashes; tested using the formal Android validation build.",
+  "source_sha256": {
+    "native/guest_sockets.c": "a9c18660f65c670f97eeff69dc8bbad3bec62e7eda72310753115819b159fa61",
+    "native/guest_sockets.h": "0866027f4b24a0d48a4a574353251594f855c4ed2af688450d9521932282d5fc",
+    "native/shell_runtime.c": "4569242fd3cd3959468e6c61ab21531ef72194579e6b1eb16e2a9193280d10f9",
+    "native/guest_fork_child.c": "aeb14569ef7a221f5b4f1307f92479883a6b2671a850a9594308688b6d8df1c1"
+  },
+  "fixture_sha256": {
+    "native/programs/linux_ipc_smoke.c": "3e49656742e6bfea98252d23586f6788c579b04ff5893e8b88c8a697dcc4c2a4",
+    "native/guest_sockets_tests.c": "a6aa3794dc563c31b1b774d3168ff0a675886b1b32f4791234f29459a864c923",
+    "android/probeapp/src/androidTest/assets/node-ipc/fork-fixture.cjs": "2828e8d8231a017884302931cc87d066f045c14fcbce19d47d4139a7923263a7",
+    "android/probeapp/src/androidTest/kotlin/com/sucrune/probe/tests/NodeIpcChecks.kt": "ad914721c9e06a29bed0daa97c9a3fe56454021276737a5faafaa8fbad900551",
+    "android/probeapp/src/androidTest/kotlin/com/sucrune/probe/tests/NodeProcChecks.kt": "cc343fc4825fe3d112968d217f567a57c162d6d1452bd008d2b7573259474ca0"
+  },
+  "platform": {
+    "android_version": "15",
+    "api_level": 35,
+    "abi": "arm64-v8a",
+    "page_size": 4096,
+    "worker_identity": "isolated_runtime",
+    "debuggable": false,
+    "root_used": false,
+    "foreground_validation": true,
+    "guest_node": "24.22.2",
+    "process_scope": "project",
+    "linux_fd_limit": 1024
+  },
+  "artifacts": {
+    "probe_apk": {
+      "variant": "validation",
+      "sha256": "3f479c143fa7ec512962602db2df26d219cfa53fcb4152d291142fbcf5eb2588"
+    },
+    "final_test_apk": {
+      "variant": "validation",
+      "sha256": "7d36327da7e03ffce36d0f30beea9918d314dd11b907472291bd70e79fd3007d",
+      "applies_to": "device-ipc-final.log only; earlier test APK hashes were not retained and are not inferred"
+    },
+    "native_smoke": {
+      "target": "aarch64-linux-musl",
+      "compiler_version": "0.17.1",
+      "bytes": 58992,
+      "sha256": "a33dec5e81ce4bce7183cce52b2f074a0c0695aa0195f090d93113e8519596ba",
+      "source_sha256": "3e49656742e6bfea98252d23586f6788c579b04ff5893e8b88c8a697dcc4c2a4"
+    }
+  },
+  "results": {
+    "final_ipc": {
+      "status": "passed",
+      "expected": 11,
+      "passed": 11,
+      "failed": 0,
+      "instrumentation_code": -1,
+      "verified_removed_projects": 1,
+      "evidence": {
+        "file": "device-ipc-final.log",
+        "sha256": "aa60d1d25ec220d18c08299f4ec8022f34884bc85537d7e085510f412bab41be"
+      },
+      "cases": [
+        {
+          "name": "linux_import_upstream",
+          "result": "Imported 29 original ELF/library/license files with streamed size/SHA checks"
+        },
+        {
+          "name": "linux_ipc_native_messages",
+          "result": "Native ordinary socketpair messages, aliases, nonblocking/EOF and fork/exec passed; SCM_RIGHTS remains explicitly rejected"
+        },
+        {
+          "name": "linux_ipc_node_fixture",
+          "result": "Imported the versioned test source by length/SHA256; official guest Node 24.22.2 confirmed"
+        },
+        {
+          "name": "linux_node_fork_ipc_json",
+          "result": "Original fork IPC json: 1 child processes; exact roundtrip and clean disconnect/close"
+        },
+        {
+          "name": "linux_node_fork_ipc_advanced",
+          "result": "Original fork IPC advanced: 1 child processes; exact roundtrip and clean disconnect/close"
+        },
+        {
+          "name": "linux_node_fork_ipc_bulk",
+          "result": "Original fork IPC bulk: 1 child processes; exact roundtrip and clean disconnect/close"
+        },
+        {
+          "name": "linux_node_fork_ipc_nested",
+          "result": "Original fork IPC nested: 2 child processes; exact roundtrip and clean disconnect/close"
+        },
+        {
+          "name": "linux_node_fork_ipc_disconnect",
+          "result": "Original fork IPC disconnect: 1 child processes; exact roundtrip and clean disconnect/close"
+        },
+        {
+          "name": "linux_node_fork_ipc_cancel_reuse",
+          "result": "cancelled: three distinct guest PIDs, descendants reaped, four cleanup barriers, stopped heartbeats and fresh fork reuse verified before the 45-second safety TTL"
+        },
+        {
+          "name": "linux_node_fork_ipc_timeout_reuse",
+          "result": "timed_out: three distinct guest PIDs, descendants reaped, four cleanup barriers, stopped heartbeats and fresh fork reuse verified before the 45-second safety TTL"
+        },
+        {
+          "name": "linux_node_ipc_extra_sugar",
+          "result": "Named asset sugar: 44 checked files/953209 bytes; sugar-plugin-ipc 8 checks, exit and cleanup barriers verified"
+        }
+      ]
+    },
+    "process_regression": {
+      "status": "passed",
+      "expected": 18,
+      "passed": 18,
+      "failed": 0,
+      "instrumentation_code": -1,
+      "evidence": {
+        "file": "device-process-final.log",
+        "sha256": "3e58b1a9615197d9c0e474d8087e63ef6dfde63738aaf76f735413a2354cf60a"
+      },
+      "cases": [
+        {
+          "name": "linux_import_upstream",
+          "result": "Imported 29 original ELF/library/license files with streamed size/SHA checks"
+        },
+        {
+          "name": "linux_guest_fork_continuation_and_wait",
+          "result": "ARM64 child resumed with inherited TLS, x18, FPSIMD and private memory. The parent collected exit 41."
+        },
+        {
+          "name": "linux_guest_fork_unlinked_file_and_cwd",
+          "result": "The child changed its working directory and extended the unlinked file. Its parent retained / and read ABC from the shared open file description."
+        },
+        {
+          "name": "linux_guest_fork_stop_continue_wait",
+          "result": "The child stopped itself with SIGSTOP, its authorized parent continued it, waited each state once and collected exit 41"
+        },
+        {
+          "name": "linux_guest_fork_exec_debian_hello",
+          "result": "A missing executable returned ENOENT to the child. Its next exec loaded Debian GNU Hello and the glibc interpreter. The parent collected status zero."
+        },
+        {
+          "name": "linux_guest_pselect6_mask_and_readiness",
+          "result": "pselect6 counted read/write readiness separately, detected closed descriptors, slept with no FDs and restored its signal mask after a real child exit."
+        },
+        {
+          "name": "linux_fork_cancel_session_lease",
+          "result": "Wrapper reaped the recorded session leader, reached ECHILD, and the next execution reacquired its file lock"
+        },
+        {
+          "name": "linux_node_spawn_debian_hello_with_pipes",
+          "result": "Official Node observed spawn, exit and close from Debian GNU Hello and received its exact stdout over the guest pipe."
+        },
+        {
+          "name": "linux_guest_fork_node_exec_snapshots",
+          "result": "Node and its PT_INTERP completed fork-exec through the sealed-image receiver; direct bytes=123582024, broker bytes=0 (direct required=false)."
+        },
+        {
+          "name": "linux_gnu_bash_builtins",
+          "result": "Original Debian GNU Bash printed its live version, redirected a builtin to a project file and read it back"
+        },
+        {
+          "name": "linux_node_spawn_bash_with_connected_tcp",
+          "result": "Original Bash wrote to a TCP descriptor inherited across guest fork and exec. Node wrote to the same connection after Bash exited."
+        },
+        {
+          "name": "linux_node_owned_proc_stat",
+          "result": "Original Node read real self/child stat, enumerated owned PIDs, rejected writes/foreign paths and lost access after wait; uptime reading unavailable: Android EACCES (platform limitation)"
+        },
+        {
+          "name": "linux_node_owned_child_kill_wait",
+          "result": "Original Node checked its direct child, rejected unowned/group probes, sent SIGKILL and received the real wait signal"
+        },
+        {
+          "name": "linux_node_pty_load",
+          "result": "ORIGINAL_PTY_LOADED"
+        },
+        {
+          "name": "linux_node_pty_open",
+          "result": "ORIGINAL_PTY_PAIR_OK"
+        },
+        {
+          "name": "linux_node_pty_bash",
+          "result": "ORIGINAL_PTY_BASH_TWO_ROUNDS"
+        },
+        {
+          "name": "linux_node_pty_stty_echo",
+          "result": "ORIGINAL_STTY_ECHO_OFF_ON"
+        },
+        {
+          "name": "linux_node_pty_job_control",
+          "result": "Original Bash handed the PTY to its child, ran GNU stty, regained the foreground and accepted a new command"
+        }
+      ]
+    },
+    "io_regression": {
+      "status": "passed",
+      "expected": 12,
+      "passed": 12,
+      "failed": 0,
+      "instrumentation_code": -1,
+      "evidence": {
+        "file": "device-io-regression.log",
+        "sha256": "97b44e4116ef6041de9b6d8a46cf300bbacff68c4b990da1e4e44abd1d35b585"
+      },
+      "cases": [
+        {
+          "name": "io_shell_lua_file_streams",
+          "result": "Real Lua reads fd0 from a Unicode project file and writes fd1 to a persistent artifact; project B cannot see it"
+        },
+        {
+          "name": "io_builtin_restore_append",
+          "result": "Builtin redirects restore original stdout/stdin; append persists; cat no-args and '-' read stdin while './-' names a file"
+        },
+        {
+          "name": "io_redirection_errors_and_order",
+          "result": "Lexical redirect order is respected; failed exec restores streams; duplicate/heredoc/descriptor syntax is rejected before file side effects"
+        },
+        {
+          "name": "io_nested_exec_redirection",
+          "result": "Nested Shell inherits actual fd0/fd1; returned frames restore them, successful nested exec retains them without returning"
+        },
+        {
+          "name": "io_shared_offsets_flags",
+          "result": "--fd-aliases: native guest assertions, capture streams and cleanup barriers passed"
+        },
+        {
+          "name": "io_errors_capacity_recovery",
+          "result": "Invalid dup requests preserve descriptors; 64 unique file resources including reused std numbers exhaust/recover correctly and project is reusable"
+        },
+        {
+          "name": "io_aliases_across_exec",
+          "result": "--fd-exec-aliases: native guest assertions, capture streams and cleanup barriers passed"
+        },
+        {
+          "name": "io_standard_stream_aliases",
+          "result": "Duplicated standard streams route by original resource, file remapping supports stat/seek/access modes, and aliased stdin bytes are counted"
+        },
+        {
+          "name": "io_last_stdin_alias_close",
+          "result": "Closing fd0 keeps its live alias readable; last alias close ends the blocked feeder while guest stays alive, then cancellation and reuse succeed"
+        },
+        {
+          "name": "io_exec_closes_saved_input",
+          "result": "Redirected exec closes Shell's CLOEXEC saved-input alias, so no hidden reader blocks feeder completion; redirected artifact survives cancellation"
+        },
+        {
+          "name": "io_repeated_redirect_no_leak",
+          "result": "200 redirected commands complete within a 64-FD table without leaking saved descriptors or resources"
+        },
+        {
+          "name": "io_parallel_project_streams",
+          "result": "overlap=605ms; separate worker PIDs/UIDs and independent redirected input/output files"
+        }
+      ]
+    },
+    "windows_host": {
+      "status": "passed",
+      "passed": 6,
+      "failed": 0,
+      "checked_at_utc": "2026-12-05T05:00:54.1585395Z",
+      "platform": "Windows x64 / MSVC",
+      "scope": "Native model/ownership/address-codec checks and Windows virtual-memory adapter; no Linux guest execution.",
+      "evidence": {
+        "file": ".build/native-host-check.json",
+        "sha256": "acba9625520f3d96322810352656e951962d456a809505954fde0973be0c9ade"
+      },
+      "tests": [
+        "guest_space_invariants",
+        "guest_signal_model",
+        "guest_fd_ownership",
+        "guest_gate_registry",
+        "linux_filter_interpreter",
+        "network_probe_loopback_addresses"
+      ],
+      "shell_runtime_sha256_at_host_check": "23ce3152a9d767df8df877335f615fdf1420050bb28c5a94ce6e9620befa36d7",
+      "note": "This earlier host run does not execute the final Android IPC handler and is not a substitute for device evidence."
+    },
+    "linux_socket_host": {
+      "status": "passed",
+      "passed": 28,
+      "failed": 0,
+      "skipped": 0,
+      "platform": "Linux x86_64 / Docker Desktop WSL",
+      "scope": "Real Linux socket classification using guest_sockets.c; not guest execution.",
+      "evidence_kind": "Agent-observed tool execution; no standalone log was retained, so no log hash is inferred.",
+      "source_sha256": {
+        "native/guest_sockets.c": "a9c18660f65c670f97eeff69dc8bbad3bec62e7eda72310753115819b159fa61",
+        "native/guest_sockets_tests.c": "a6aa3794dc563c31b1b774d3168ff0a675886b1b32f4791234f29459a864c923"
+      },
+      "exit_code": 0,
+      "binary_sha256": "e564d4914d147daabd7532139096f82ae00ab7b5603eb8c71bd77fbf537836db",
+      "command": "wsl.exe -d docker-desktop --exec /mnt/host/e/project/some-idea/.tmp/sucrune-ipc-20261205/repo/.build/linux-programs/guest-sockets-tests-x86_64.elf",
+      "compile": "zig cc -target x86_64-linux-musl -O2 -std=c11 -D_GNU_SOURCE -Wall -Wextra -Werror -Wconversion -Wshadow -static native/guest_sockets.c native/guest_sockets_tests.c -o .build/linux-programs/guest-sockets-tests-x86_64.elf",
+      "compiler_version": "0.17.1",
+      "stdout": "Guest socket foundations: 28/28 passed, 0 skipped; sockaddr codecs, local socketpair rollback/transport, retained query identity, private socket names, unnamed shutdown and IPC pair classification. No Android app network capability is established.\n"
+    },
+    "linux_native_baseline": {
+      "status": "passed",
+      "exit_code": 0,
+      "platform": "Linux x86_64 / Docker Desktop WSL",
+      "scope": "Public Linux syscall baseline for the final native smoke fixture; Sucrune-specific rejection/FD-reuse contracts require Android execution.",
+      "evidence_kind": "Agent-observed tool execution; no standalone log was retained, so no log hash is inferred.",
+      "source_sha256": "3e49656742e6bfea98252d23586f6788c579b04ff5893e8b88c8a697dcc4c2a4",
+      "binary_sha256": "75d75b39cc9c29b1a2e352b1912eec15b16b8dcd42c75be4b3330b57aa8f1202",
+      "command": "wsl.exe -d docker-desktop --exec /mnt/host/e/project/some-idea/.tmp/sucrune-ipc-20261205/repo/.build/linux-programs/linux-ipc-baseline-x86_64.elf --native-baseline",
+      "stdout": "LINUX_IPC_NATIVE_BASELINE_OK multi_iov cmsg_cloexec nonblock eof dup_alias fork_exec\n",
+      "coverage": "Includes final blocking and partial-transfer positive checks; excludes runtime-specific close/reuse EBADF and ancillary rejection checks."
+    }
+  },
+  "native_coverage": [
+    "Multi-iovec ordinary payload sendmsg/recvmsg; short transfers, nonblocking EAGAIN and exact-byte continuation across a payload larger than SO_SNDBUF.",
+    "MSG_CMSG_CLOEXEC with a valid unused receive control buffer; returned control length zero. Nonzero send control, including SCM_RIGHTS, rejected before any payload is sent.",
+    "Invalid guest receive data/control addresses return EFAULT without consuming queued data.",
+    "True blocking receive can wait while another guest thread sends; pending receive releases runtime state lock.",
+    "FD alias ownership, live O_NONBLOCK changes, half-close/EOF, EPIPE with MSG_NOSIGNAL, CLOEXEC and dup inheritance.",
+    "Close and reuse while a receive waits returns EBADF without consuming the replacement FD sentinel; independent watchdog prevents a hang from masquerading as success.",
+    "Fork child uses sendmsg/recvmsg before exec, then continues on inherited descriptors after exec."
+  ],
+  "node_coverage": {
+    "serialization": [
+      "json",
+      "advanced"
+    ],
+    "advanced_types": [
+      "Buffer",
+      "TypedArray",
+      "BigInt",
+      "Map",
+      "Set",
+      "Date",
+      "circular references"
+    ],
+    "bulk_bytes": 4194304,
+    "bulk_checks": "Four completed callbacks and observed backpressure",
+    "cancellation": "Parent, child and grandchild distinct PIDs and live heartbeats precede cancellation/timeout; require descendants reaped, all four cleanup barriers, stopped heartbeat and a fresh successful fork before the 45-second safety TTL."
+  },
+  "sugar_extra": {
+    "status": "passed_in_probe",
+    "checks": 8,
+    "files": 44,
+    "bytes": 953209,
+    "manifest_sha256": "abb4c896104d120a2e90c01baefb950b33d8d634865f31d7e45796fef721f3fc",
+    "entry_sha256": "0dfb508bb569c672d68fde3e736121603961a1c1b6a45fd778e20ccf3f8da6b6",
+    "fixture_sha256": "ff733b199bacf5385eb0d6b083bf75e124107ad1adc46273a7d260860a0535ab",
+    "worker_sha256": "492e6ac3be6116f5bf82012b729edecd495c499885a3869f461f28028710ef86",
+    "cases": [
+      "json-ack-and-disconnect",
+      "advanced-types-and-large-message",
+      "concurrent-channels-stay-independent",
+      "child-disconnect-and-send-after-close",
+      "extra-pipe-and-ipc-coexist",
+      "disconnect-drains-earlier-sends",
+      "abort-cleans-command-and-allows-reuse",
+      "fork-options-and-explicit-boundaries"
+    ],
+    "scope": "Named static asset bundle inside Probe using the real pinned DSH subprocess launcher and Sugar bridge. Loopback networking only; not proof of installed Sugar UI, marketplace installation, or model-driven behavior."
+  },
+  "earlier_failures": [
+    {
+      "evidence": {
+        "file": "device-process-regression.log",
+        "sha256": "14ac3db26c6f6d21fd07fd4b78c125bc5487ecfa594bb1c73a74d1c3ab2f2651"
+      },
+      "passed": 17,
+      "failed": 1,
+      "case": "linux_node_owned_proc_stat",
+      "observed": "Expected ENOENT for /proc/uptime but Android returned EACCES.",
+      "cause": "The old Node fixture included /proc/uptime in private paths. Public uptime routing was added in commit 4b40ecd after that fixture (749bde2); the broker preserves OS read errno.",
+      "fix": "Test only: /proc/1/stat, /proc/self/mem, /proc/self/fd/0 and /proc/self/task still require ENOENT with path diagnostics. uptime accepts valid finite nonnegative counters when readable; only EACCES is accepted as an explicitly reported platform limitation. Production proc behavior unchanged. READY newline verified; no handshake change.",
+      "final_result": "18/18; uptime remains unreadable with EACCES, not claimed supported on this device."
+    },
+    {
+      "evidence": {
+        "file": "device-ipc-combined.log",
+        "sha256": "8693d6705d755311e728f4c5d9ff7d6748465ef16e7c7f34e0c68cf60b56bcea"
+      },
+      "passed": 10,
+      "failed": 1,
+      "case": "linux_node_ipc_extra_sugar",
+      "observed": "The ten native/Node cases passed. Sugar extra failed at extra-pipe-and-ipc-coexist: child exit 1, Sugar plugin process: Project pipe is closed.",
+      "fix": "Upper-layer owned-pipe EOF is now idempotent after either peer has ended it; data writes to closed pipes still fail. Diagnostic asset revisions and the final EOF fix were rebuilt; native source and main Probe APK remained unchanged.",
+      "final_result": "device-ipc-final.log passed all 11 cases, including eight Sugar bridge checks."
+    }
+  ],
+  "boundaries": [
+    "No sendHandle or SCM_RIGHTS descriptor transfer. Receive control capacity is validated, but host ancillary data is not delivered to guest; no fabricated handle ownership.",
+    "This addition covers anonymous AF_UNIX SOCK_STREAM pairs. Datagram/SEQPACKET message operations and named Unix sockets are not newly enabled.",
+    "Network authorization and broker TCP/UDP routes are unchanged. Existing connected-TCP fork/exec and PTY regression cases passed.",
+    "Android denied /proc/uptime with EACCES. The test records a platform limitation rather than inventing uptime or claiming readable support.",
+    "Foreground validation only. Background scheduling, hostile-code security boundary, model/Agent acceptance, installed Sugar app behavior and marketplace end-to-end installation are outside this record."
+  ],
+  "reproduce": {
+    "build": "./scripts/build-android.ps1 -Zig <zig-0.17.1> -Go <go> -JdkHome <jdk17> -SdkRoot <android-sdk> -CMakeHome <cmake-home> -NinjaHome <ninja-home> -Variant validation -Offline",
+    "prerequisites": "Prepare pinned Node 24.22.2, GNU Bash and node-pty linux-rootfs assets, and the named sugar extra fixture bundle; formal build regenerates native test ELF manifests. Install matching validation APKs with adb install -r, preserving application data.",
+    "ipc": "adb -s SERIAL shell am instrument -w -r -e probe linux -e focus ipc -e node true -e ipc_extra sugar -e keep_foreground true -e expect_debuggable false com.sucrune.probe.test/com.sucrune.probe.tests.ProbeInstrumentation",
+    "process": "adb -s SERIAL shell am instrument -w -r -e probe linux -e focus shell -e node true -e linux_processes true -e bash true -e node_pty 3 -e keep_foreground true -e expect_debuggable false com.sucrune.probe.test/com.sucrune.probe.tests.ProbeInstrumentation",
+    "io": "adb -s SERIAL shell am instrument -w -r -e probe io -e keep_foreground true -e expect_debuggable false com.sucrune.probe.test/com.sucrune.probe.tests.ProbeInstrumentation",
+    "windows_host": "./scripts/test-native-host.ps1",
+    "linux_host": "cmake -S native -B .build/native-host && cmake --build .build/native-host && ctest --test-dir .build/native-host -R \"guest_socket_kernel|linux_ipc_native_baseline\" --output-on-failure"
+  },
+  "evidence_policy": "Raw device logs and generated assets remain outside Git in the local validation scratch directory. Only case summaries, reproducible commands and SHA256 identities are committed. Temporary environments created by the suites were removed; execution history was retained."
+}

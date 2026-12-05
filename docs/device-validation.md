@@ -45,6 +45,50 @@ adb -s SERIAL shell am instrument -w -r -e probe linux -e node true -e dsh true 
 创建的项目和导入临时文件，保留执行历史。SDK 检查包括依赖解包、EOF 启动与
 交互式 initialize/shutdown，不发送模型或工具请求。其他回归组也可传入此参数。
 
+## Node 原生 fork 消息专项
+
+此专项使用 Probe 的普通应用身份和导入的原版 ARM64 Node 24.22.2，不安装或
+替换上层应用。先准备带 Node 的 `linux-rootfs`，通过正式构建脚本生成
+`linux-ipc-smoke` 测试资产并构建 validation 主 APK / 测试 APK，再运行：
+
+```powershell
+adb -s SERIAL shell am instrument -w -r -e probe linux -e focus ipc -e node true -e keep_foreground true -e expect_debuggable false com.sucrune.probe.test/com.sucrune.probe.tests.ProbeInstrumentation
+```
+
+默认共 10 项：上游文件导入、原生 socketpair 消息与边界、Node 版本与夹具导入、
+JSON、advanced 序列化、4 MiB 分块背压、嵌套 fork、disconnect 后发送，以及
+取消／超时后的进程树回收与再次 fork。普通消息测试不启用联网权限；Node 进程树
+显式使用 `SUCRUNE_PROCESS_SCOPE=project`。advanced 测 Buffer、TypedArray、
+BigInt、Map、Set、Date 和循环引用，不代表支持句柄传递；SCM_RIGHTS 仍须明确拒绝。
+
+取消与超时用例先确认父、子、孙三个不同 PID 和持续心跳，再检查四项清理屏障、
+后代回收、心跳停止及新一次 JSON fork。停止验证必须早于 45 秒安全 TTL，不能将
+夹具自行退出计为取消成功。每次仅删除专项创建的环境，保留执行历史，并确认该
+环境已从列表移除。用例清单不等于真机通过记录。
+
+2026-12-05 的 Android 15 前台实测通过原生／Node 默认 10 项，以及具名 Sugar
+桥接附加项内的 8 组检查（合计 11 项）；进程回归 18 项、文件标准流回归 12 项也
+通过。构建与夹具哈希、首轮失败和修复、`/proc/uptime` 的 EACCES 平台限制见
+[本轮 IPC 验证记录](validation/android15-node-ipc-20261205.json)。附加项运行在 Probe
+内，不代表已安装 Sugar 应用、插件市场完整流程或模型调用已验收。
+
+可选 `-e ipc_extra NAME` 会增加一项测试 APK 内具名静态资产验收。它不是任意
+Shell 入口，也不使运行时依赖上层应用。资产位于
+`.build/linux-test-assets/ipc-extra/NAME/`，入口固定为 `entry.cjs`，manifest 为：
+
+```json
+{"schema_version":1,"entry":"entry.cjs","files":[{"path":"entry.cjs","bytes":123,"sha256":"64 hex characters"}]}
+```
+
+名称仅允许 1–40 个字母、数字、下划线、连字符且以字母或数字开头；文件路径必须
+相对，逐段仅允许字母、数字、`_ . @ + -`，拒绝 `.`、`..`、空段和重复项。上限
+为 256 文件、合计 32 MiB，逐文件验证长度与 SHA256。仅导入本次环境的
+`/workspace/ipc-extra/NAME`，以该目录为 cwd、其中 `home` 为 HOME，创建
+`home/.dsh`、`home/tmp`，并将 TMPDIR 指向私有临时目录；执行只增加 loopback 网络和 project 进程范围权限，限时 120 秒。
+必须正常退出、无 stderr/截断，stdout 最后一非空行须是
+`{"ok":true,"kind":"suite-name","checks":1}` 形状的 JSON，其中 checks 为正数。
+正常退出同样验证四项清理屏障；失败路径使用既有执行取消和环境清理流程。
+
 ## 主栈容量与限额专项
 
 ```powershell

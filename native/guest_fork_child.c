@@ -28,6 +28,7 @@
 #include <sys/ioctl.h>
 #include <sys/prctl.h>
 #include <sys/socket.h>
+#include <sys/un.h>
 #include <sys/stat.h>
 #include <sys/wait.h>
 #include <sys/resource.h>
@@ -1305,13 +1306,73 @@ static RAW_FN int child_ll_special_open(int id, uint64_t flags, int directory) {
     active.request.args[1] = (int64_t)access;
     return (int)transact();
 }
+/* The pre-exec child has private guest FD aliases and one emulation worker.
+ * It may block on its retained endpoint without a parent state lock. Keep
+ * this path entirely raw: guest TLS is active and libc is not available. */
+static RAW_FN long child_stream_message(int op, int fd, const uint64_t *a) {
+    int receiving = op == 212;
+    int domain = 0, type = 0;
+    socklen_t size = sizeof(domain);
+    long result = raw(SYS_getsockopt, fd, SOL_SOCKET, SO_DOMAIN, (long)&domain, (long)&size, 0);
+    if (result < 0) return result;
+    if (size != sizeof(domain)) return -EIO;
+    if (domain != AF_UNIX) return -ENOTSOCK;
+    size = sizeof(type);
+    result = raw(SYS_getsockopt, fd, SOL_SOCKET, SO_TYPE, (long)&type, (long)&size, 0);
+    if (result < 0) return result;
+    if (size != sizeof(type)) return -EIO;
+    if (type != SOCK_STREAM) return -EOPNOTSUPP;
+    struct sockaddr_un local, peer;
+    socklen_t local_size = sizeof(local), peer_size = sizeof(peer);
+    result = R3(SYS_getsockname, fd, &local, &local_size);
+    if (result < 0) return result;
+    result = R3(SYS_getpeername, fd, &peer, &peer_size);
+    if (result < 0) return result;
+    if (local_size != offsetof(struct sockaddr_un, sun_path) ||
+        peer_size != offsetof(struct sockaddr_un, sun_path) ||
+        local.sun_family != AF_UNIX || peer.sun_family != AF_UNIX) return -ENOTSUP;
+    int flags = MSG_DONTWAIT | (receiving ? MSG_PEEK | MSG_CMSG_CLOEXEC : MSG_NOSIGNAL | MSG_MORE);
+    if ((a[2] & ~(uint64_t)flags) != 0U) return -EOPNOTSUPP;
+    struct msghdr wire;
+    _Static_assert(sizeof(wire) == 56U && sizeof(struct iovec) == 16U, "ARM64 message ABI");
+    if (!allowed((uintptr_t)a[1], sizeof(wire), 0) ||
+        (receiving && !allowed((uintptr_t)a[1], sizeof(wire), 1))) return -EFAULT;
+    bytes_copy(&wire, (const void *)(uintptr_t)a[1], sizeof(wire));
+    if (wire.msg_name || wire.msg_namelen) return -EOPNOTSUPP;
+    if (wire.msg_controllen != 0U) {
+        if (!receiving) return -EOPNOTSUPP;
+        if (!allowed((uintptr_t)wire.msg_control, wire.msg_controllen, 1)) return -EFAULT;
+    }
+    if (wire.msg_iovlen > 1024U) return -EMSGSIZE;
+    if (wire.msg_iovlen && !allowed((uintptr_t)wire.msg_iov, wire.msg_iovlen * sizeof(struct iovec), 0)) return -EFAULT;
+    struct iovec vectors[1024];
+    size_t total = 0U;
+    for (size_t i = 0U; i < wire.msg_iovlen; i++) {
+        bytes_copy(&vectors[i], wire.msg_iov + i, sizeof(vectors[i]));
+        if (vectors[i].iov_len > (size_t)SSIZE_MAX - total) return -EMSGSIZE;
+        if (vectors[i].iov_len && !allowed((uintptr_t)vectors[i].iov_base, vectors[i].iov_len, receiving)) return -EFAULT;
+        total += vectors[i].iov_len;
+    }
+    /* Deliberately no ancillary destination: the kernel discards any rights
+     * and reports MSG_CTRUNC. Host FD numbers never enter the guest header. */
+    struct msghdr message = {.msg_iov = vectors, .msg_iovlen = wire.msg_iovlen};
+    result = R3(receiving ? SYS_recvmsg : SYS_sendmsg, fd, &message,
+        a[2] | (receiving ? 0U : MSG_NOSIGNAL));
+    if (result >= 0 && receiving) {
+        unsigned char *output = (void *)(uintptr_t)a[1];
+        bytes_copy(output + offsetof(struct msghdr, msg_namelen), &message.msg_namelen, sizeof(message.msg_namelen));
+        bytes_copy(output + offsetof(struct msghdr, msg_controllen), &message.msg_controllen, sizeof(message.msg_controllen));
+        bytes_copy(output + offsetof(struct msghdr, msg_flags), &message.msg_flags, sizeof(message.msg_flags));
+    }
+    return result;
+}
 static RAW_FN long dispatch(int op,const uint64_t *a) {
     int fd=local_fd(a[0]),handle=file_handle(a[0]);
     int limited_socket=fd>=0 && active.launch->preexec_network[active.launch->metadata[a[0]].resource];
     if(is_net_dir(a[0]) && (op==63 || op==65 || op==67 || op==69)) return -EISDIR;
     /* A parent can still change this shared kernel socket before child exec.
      * Never skip its network policy checks via raw read/write or fcntl. */
-    if (limited_socket && (op==63 || op==64 || op==65 || op==66)) return -EOPNOTSUPP;
+    if (limited_socket && (op==63 || op==64 || op==65 || op==66 || op==211 || op==212)) return -EOPNOTSUPP;
     switch(op) {
     case SUCRUNE_LL_PRCTL: case SUCRUNE_LL_CREATE: case SUCRUNE_LL_ADD: case SUCRUNE_LL_RESTRICT:
         return child_ll_call(op, a);
@@ -1669,6 +1730,9 @@ static RAW_FN long dispatch(int op,const uint64_t *a) {
         }
         return R3(op,fd,a[1],a[2]);
     case 65: case 66: return child_vector_io(op, fd, handle, a);
+    case 211: case 212:
+        if (fd < 0) return handle < 0 ? -EBADF : -ENOTSOCK;
+        return child_stream_message(op, fd, a);
     case 73: return child_ppoll(a);
     case 80: {
         if(!allowed((uintptr_t)a[1],sizeof(struct sucrune_arm64_stat),1)) return -EFAULT;

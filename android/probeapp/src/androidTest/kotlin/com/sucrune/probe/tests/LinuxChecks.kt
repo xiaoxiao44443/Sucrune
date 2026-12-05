@@ -33,6 +33,7 @@ internal class LinuxChecks(private val instrumentation: Instrumentation,
     private var toolOnly = false
     private val runtimePerformanceOnly = arguments.getString("focus") == "runtime_perf"
     private val processTitleOnly = arguments.getString("focus") == "process_title"
+    private val ipcOnly = arguments.getString("focus") == "ipc"
     private var transientCredential: CharArray? = null
     private val realAgentSuite get() = arguments.getString("real_agent") == "true"
     private val env = listOf("LC_ALL=C.UTF-8", "LANG=C.UTF-8", "LD_LIBRARY_PATH=/lib/aarch64-linux-gnu:/usr/lib/aarch64-linux-gnu")
@@ -96,6 +97,11 @@ internal class LinuxChecks(private val instrumentation: Instrumentation,
                 !nativeRequirements && !secrets && !dns && !processes && !bash && ptyLevel == 0 && !realAgent && !dshTool)) {
                 "runtime_perf requires node=true and no other optional suites"
             }
+            require(!ipcOnly || (node && !runtimeIntegration && !dsh && !sdk && !network &&
+                !nativeRequirements && !secrets && !dns && !processes && !bash && ptyLevel == 0 && !realAgent && !dshTool)) {
+                "ipc requires node=true and no other optional suites"
+            }
+            require(!arguments.containsKey("ipc_extra") || ipcOnly) { "ipc_extra requires focus=ipc" }
             var installedProject: String? = null
             check(!dsh || node) { "DSH checks require -e node true" }
             check(!sdk || node) { "SDK profile checks require -e node true" }
@@ -117,6 +123,28 @@ internal class LinuxChecks(private val instrumentation: Instrumentation,
             if (focused) total = 1 + (if (bash) 1 else 0) + ptyLevel
             if (ptyLevel == 3) total += 2
             val a = client.createEnvironment("linux-${UUID.randomUUID().toString().take(8)}").getString("id").also { environments.add(it) }
+            if (ipcOnly) {
+                val steps = nodeIpcCases(instrumentation.context.assets, client, a,
+                    startNode = { argv, timeout -> start(a, "/usr/bin/node", argv, timeoutMs = timeout,
+                        jit = true, cwd = "/workspace/node-ipc", extraEnv = listOf(
+                            "IPC_FIXTURE_DIRECTORY=/workspace/node-ipc", "SUCRUNE_PROCESS_SCOPE=project")) },
+                    completed = { completed(it) },
+                    runProgram = { path, argv -> completed(start(a, path, argv, timeoutMs = 20_000), waitMs = 25_000) },
+                    barriers = ::barriers)
+                val extra = arguments.getString("ipc_extra")?.let { name ->
+                    nodeIpcExtraCase(instrumentation.context.assets, client, a, name) { argv, cwd, policy ->
+                        completed(start(a, "/usr/bin/node", argv, timeoutMs = 120_000,
+                            jit = true, cwd = cwd, extraEnv = policy), waitMs = 125_000)
+                    }
+                }
+                total = 1 + steps.size + if (extra != null) 1 else 0
+                case("linux_import_upstream") { importLinuxFiles(a, manifest) }
+                if (failed == 0) {
+                    steps.forEach { (name, body) -> case(name, body) }
+                    extra?.let { (name, body) -> case(name, body) }
+                }
+                return
+            }
             val processSteps = if (processes) linuxProcessCases(client, instrumentation.context.assets, a,
                 arguments.getString("vfork_probe") == "true") { path ->
                 completed(start(a, path))
@@ -263,18 +291,7 @@ internal class LinuxChecks(private val instrumentation: Instrumentation,
             }
             if (runtimePerformanceOnly) total = 6 // import, diagnostic, one warm-up and three timed executions
             case("linux_import_upstream") {
-                val files = manifest.getJSONArray("files")
-                for (index in 0 until files.length()) {
-                    val file = files.getJSONObject(index)
-                    val path = file.getString("path")
-                    client.makeDirectory(a, path.substringBeforeLast('/').ifEmpty { "/" })
-                    instrumentation.context.assets.open("linux-rootfs/" + file.getString("asset")).use {
-                        val imported = client.importFile(a, path, it, file.getLong("bytes"), file.getString("sha256"),
-                            executable = file.getInt("mode") and 73 != 0)
-                        check(imported.getLong("size") == file.getLong("bytes"))
-                    }
-                }
-                "Imported ${files.length()} original ELF/library/license files with streamed size/SHA checks"
+                importLinuxFiles(a, manifest)
             }
             if (runtimePerformanceOnly) {
                 if (failed == 0) runtimePerformanceBlock(a)
@@ -687,7 +704,7 @@ internal class LinuxChecks(private val instrumentation: Instrumentation,
                 environments.forEach { id -> try { client.deleteEnvironment(id) } catch (failure: Throwable) {
                     failed++; summary.append(if (realAgentSuite) "Environment cleanup failed\n" else "Cleanup environment: $failure\n")
                 } }
-                if (arguments.getString("focus") in setOf("toolbox", "compiler", "distro", "runtime_perf") || arguments.getString("toolbox") == "true") {
+                if (arguments.getString("focus") in setOf("toolbox", "compiler", "distro", "runtime_perf", "ipc") || arguments.getString("toolbox") == "true") {
                     try {
                         val remaining = client.listEnvironments()
                         check((0 until remaining.length()).none { remaining.getJSONObject(it).getString("id") in environments })
@@ -703,6 +720,20 @@ internal class LinuxChecks(private val instrumentation: Instrumentation,
                 putString("probe", "linux"); putString("stream", "\n$summary\nPassed: $passed; failed: $failed\n")
             })
         }
+    }
+    private fun importLinuxFiles(project: String, manifest: JSONObject): String {
+        val files = manifest.getJSONArray("files")
+        for (index in 0 until files.length()) {
+            val file = files.getJSONObject(index)
+            val path = file.getString("path")
+            client.makeDirectory(project, path.substringBeforeLast('/').ifEmpty { "/" })
+            instrumentation.context.assets.open("linux-rootfs/" + file.getString("asset")).use {
+                val imported = client.importFile(project, path, it, file.getLong("bytes"), file.getString("sha256"),
+                    executable = file.getInt("mode") and 73 != 0)
+                check(imported.getLong("size") == file.getLong("bytes"))
+            }
+        }
+        return "Imported ${files.length()} original ELF/library/license files with streamed size/SHA checks"
     }
     private fun runtimePerformanceBlock(project: String) {
         val affinity = arguments.getString("perf_affinity") ?: "off"

@@ -98,6 +98,13 @@ sucrune_host_target(sucrune_guest_sockets_tests)
 add_test(NAME guest_socket_kernel COMMAND sucrune_guest_sockets_tests)
 set_tests_properties(guest_socket_kernel PROPERTIES TIMEOUT 30 LABELS "linux;kernel;sockets")
 
+# Public syscall baseline for the guest fixture. The runtime-only ancillary
+# rejection is checked by executePath on Android, never claimed by host CTest.
+add_executable(sucrune_linux_ipc_baseline programs/linux_ipc_smoke.c)
+sucrune_host_target(sucrune_linux_ipc_baseline)
+add_test(NAME linux_ipc_native_baseline COMMAND sucrune_linux_ipc_baseline --native-baseline)
+set_tests_properties(linux_ipc_native_baseline PROPERTIES TIMEOUT 20 LABELS "linux;kernel;ipc")
+
 add_executable(sucrune_guest_local_io_tests guest_local_io.c guest_fds.c guest_local_io_tests.c)
 sucrune_host_target(sucrune_guest_local_io_tests)
 target_link_libraries(sucrune_guest_local_io_tests PRIVATE Threads::Threads)

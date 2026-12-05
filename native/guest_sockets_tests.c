@@ -387,8 +387,61 @@ static void named_pair_is_rejected(void) {
     }
     CHECK(sucrune_socket_shutdown(&f.io,0,SHUT_WR)==-ENOTSUP);
     CHECK(sucrune_socket_shutdown(&f.io,1,SHUT_WR)==-ENOTSUP);
+    CHECK(sucrune_socket_pair_type(f.handles[0])==-ENOTSUP);
+    CHECK(sucrune_socket_pair_type(f.handles[1])==-ENOTSUP);
     transfer(f.handles[0],f.handles[1]);transfer(f.handles[1],f.handles[0]);
     finish(&f);
+}
+static void pair_type_lifetime(void) {
+    struct fixture f;setup_pair(&f,SOCK_STREAM);
+    CHECK(sucrune_socket_pair_type(f.handles[0])==SOCK_STREAM);
+    CHECK(sucrune_socket_pair_type(f.handles[1])==SOCK_STREAM);
+    int alias=fcntl(f.handles[0],F_DUPFD_CLOEXEC,3);CHECK(alias>=0);
+    CHECK(sucrune_socket_pair_type(alias)==SOCK_STREAM);
+    CHECK(close(f.handles[1])==0);f.count=1U;
+    CHECK(sucrune_socket_pair_type(f.handles[0])==SOCK_STREAM);
+    CHECK(shutdown(alias,SHUT_RDWR)==0);
+    CHECK(sucrune_socket_pair_type(alias)==SOCK_STREAM);
+    CHECK(sucrune_socket_pair_type(f.handles[0])==SOCK_STREAM);
+    CHECK(close(alias)==0);
+    CHECK(sucrune_socket_pair_type(alias)==-EBADF);
+    finish(&f);
+    const int types[]={SOCK_DGRAM,SOCK_SEQPACKET};
+    for(size_t i=0;i<2U;i++){
+        setup_pair(&f,types[i]);
+        CHECK(sucrune_socket_pair_type(f.handles[0])==types[i]);
+        CHECK(sucrune_socket_pair_type(f.handles[1])==types[i]);
+        finish(&f);
+    }
+}
+static void pair_type_rejects_other_descriptions(void) {
+    CHECK(sucrune_socket_pair_type(-1)==-EBADF);
+    int fd=socket(AF_INET,SOCK_STREAM|SOCK_CLOEXEC,0);CHECK(fd>=0);
+    CHECK(sucrune_socket_pair_type(fd)==-ENOTSOCK);
+    CHECK(close(fd)==0);
+    int pipes[2];CHECK(pipe2(pipes,O_CLOEXEC|O_NONBLOCK)==0);
+    CHECK(sucrune_socket_pair_type(pipes[0])==-ENOTSOCK);
+    CHECK(sucrune_socket_pair_type(pipes[1])==-ENOTSOCK);
+    CHECK(close(pipes[0])==0&&close(pipes[1])==0);
+    fd=open("/dev/null",O_RDONLY|O_CLOEXEC);CHECK(fd>=0);
+    CHECK(sucrune_socket_pair_type(fd)==-ENOTSOCK);
+    CHECK(close(fd)==0);
+    CHECK(sucrune_socket_pair_type(fd)==-EBADF);
+    passed++;
+}
+static void filesystem_named_pair_is_rejected(void) {
+    char directory[]="/tmp/sucrune-pair-type-XXXXXX";CHECK(mkdtemp(directory)!=NULL);
+    struct sockaddr_un address={.sun_family=AF_UNIX};
+    int length=snprintf(address.sun_path,sizeof(address.sun_path),"%s/socket",directory);
+    CHECK(length>0&&(size_t)length<sizeof(address.sun_path));
+    struct fixture f;setup_pair(&f,SOCK_DGRAM);
+    socklen_t size=(socklen_t)(offsetof(struct sockaddr_un,sun_path)+(size_t)length+1U);
+    CHECK(bind(f.handles[0],(const struct sockaddr *)&address,size)==0);
+    CHECK(sucrune_socket_pair_type(f.handles[0])==-ENOTSUP);
+    CHECK(sucrune_socket_pair_type(f.handles[1])==-ENOTSUP);
+    transfer(f.handles[0],f.handles[1]);transfer(f.handles[1],f.handles[0]);
+    finish(&f);
+    CHECK(unlink(address.sun_path)==0&&rmdir(directory)==0);
 }
 static int denied_acquire(void *context,const int32_t *fds,size_t count,enum sucrune_local_pin_mode mode,struct sucrune_local_pin *pins){
     (void)context;(void)fds;(void)count;(void)mode;(void)pins;return -ENOMEM;
@@ -409,10 +462,11 @@ int main(void) {
     unnamed_names_and_retained_identity(); named_unix_addresses_are_private(); inet_name_length_and_truncation();
     half_close(); shutdown_modes(); other_pair_types(); invalid_how_and_descriptors();
     inet_is_not_local_bypass(); retained_identity(); named_pair_is_rejected(); callback_failures();
+    pair_type_lifetime(); pair_type_rejects_other_descriptions(); filesystem_named_pair_is_rejected();
 #endif
     printf("Guest socket foundations: %u/%u passed, %u skipped; sockaddr codecs", passed, passed + skipped, skipped);
 #if !defined(SUCRUNE_SOCKET_CODEC_ONLY)
-    printf(", local socketpair rollback/transport, retained query identity, private socket names and unnamed shutdown");
+    printf(", local socketpair rollback/transport, retained query identity, private socket names, unnamed shutdown and IPC pair classification");
 #endif
     puts(". No Android app network capability is established.");
     return 0;

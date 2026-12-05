@@ -38,6 +38,13 @@ int sucrune_socket_address_encode(const struct sucrune_socket_address *address,
 int sucrune_socket_pair(struct sucrune_local_io *io, int domain, int type,
                         int protocol, int32_t guest_fds[2]);
 
+/* Classify a borrowed, already pinned host descriptor as an unnamed AF_UNIX
+ * pair endpoint. Returns its positive SOCK_* type, or negative errno. Both
+ * addresses are checked so named/abstract host sockets never enter the local
+ * IPC path. The caller owns the descriptor and its lifetime; no FD is created
+ * or consumed here. INET sockets continue through the network manager. */
+int sucrune_socket_pair_type(int host_fd);
+
 /* Read selected integer socket options through a retained FD, never exposing
  * a host descriptor or an unnormalized kernel buffer. Whitelist includes
  * SOL_SOCKET SO_TYPE/SO_ERROR/SO_ACCEPTCONN/SO_DOMAIN/SO_PROTOCOL, buffer sizes,

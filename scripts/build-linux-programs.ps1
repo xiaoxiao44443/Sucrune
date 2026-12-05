@@ -90,6 +90,8 @@ try {
             sources=@((Join-Path $projectRoot 'native\programs\linux_thread_smoke.c'));flags=@('-pthread')},
         [ordered]@{id='linux-io-smoke';version='fixture';artifact='linux-io-smoke.elf';require_tls=$false;test_only=$true;
             sources=@((Join-Path $projectRoot 'native\programs\linux_io_smoke.c'));flags=@('-pthread')},
+        [ordered]@{id='linux-ipc-smoke';version='fixture';artifact='linux-ipc-smoke.elf';require_tls=$false;test_only=$true;
+            sources=@((Join-Path $projectRoot 'native\programs\linux_ipc_smoke.c'));flags=@()},
         [ordered]@{id='linux-fork-continuation';version='fixture';artifact='linux-fork-continuation.elf';require_tls=$false;test_only=$true;
             sources=@((Join-Path $projectRoot 'native\guest\fork_continuation.S'));flags=@('-nostdlib','-Wl,-e,_start')},
         [ordered]@{id='linux-vfork-semantics';version='fixture';artifact='linux-vfork-semantics.elf';require_tls=$false;test_only=$true;
